@@ -11,9 +11,21 @@ npm run dev
 
 Puis ouvre http://localhost:3000. Next.js demande Node.js 20.9 ou plus récent.
 
+## Nouvelle interface
+
+L'interface sombre, construite d'après la maquette, est à l'adresse `/`. Elle est purement visuelle pour l'instant : les
+boutons mènent d'un écran à l'autre, sans rien générer ni enregistrer.
+
+- `app/(studio)/` : les écrans Explorer, Vidéo (création, édition, presets, historique, fiche), Image et Audio (quatre modes, historique).
+- `components/studio/` : les mises en page et blocs partagés (`Workspace`, `CreateVideoPanel`, `PresetCard`...).
+- `lib/studio.ts`, `lib/edit-tools.ts`, `lib/audio.ts`, `lib/images.ts` : le contenu de démonstration.
+- `app/globals.css` : le thème.
+
+La première version, fonctionnelle, reste disponible à l'adresse `/ancien`. Les sections suivantes la décrivent.
+
 ## Où trouver quoi
 
-- `app/` : une adresse par page, et les styles communs dans `globals.css` (couleurs des thèmes nuit et jour).
+- `app/ancien/` : une adresse par page, et les styles communs dans `ancien.css` (couleurs des thèmes nuit et jour).
 - `components/Studio.jsx` : l'état et les actions de l'application.
 - `components/screens/` : l'affichage de chaque écran.
 - `lib/storage.js` : l'enregistrement du travail dans le navigateur.

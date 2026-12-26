@@ -17,6 +17,8 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/30",
         ink: "bg-foreground text-card hover:bg-foreground/85",
+        cta: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-[inset_0_-3px_0_rgb(0_0_0/0.2)]",
+        overlay: "bg-black/45 text-white backdrop-blur-sm hover:bg-black/65",
         link: "text-foreground underline underline-offset-3 hover:decoration-2",
       },
       size: {
