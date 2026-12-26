@@ -18,7 +18,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Toggle } from "@/components/ui/toggle"
-import { estimateCost, SEEDANCE, SEEDANCE_RESOLUTIONS } from "@/lib/seedance"
+import { estimateCost, isSeedance, SEEDANCE_RESOLUTIONS } from "@/lib/seedance"
 import { DURATIONS, GRADIENTS, MODELS, presetById, RATIOS, RESOLUTIONS } from "@/lib/studio"
 import { generate, updateForm, useVideoStore } from "@/lib/video-store"
 
@@ -80,7 +80,7 @@ export function CreateVideoPanel() {
   const form = useVideoStore((state) => state.form)
   const error = useVideoStore((state) => state.error)
   const preset = presetById(form.presetId)
-  const real = form.model === SEEDANCE
+  const real = isSeedance(form.model)
   const [busy, setBusy] = useState(false)
 
   return (
@@ -158,12 +158,12 @@ export function CreateVideoPanel() {
         icon={BoxIcon}
         value={form.model}
         options={MODELS.map((model) => model.name)}
-        format={(name) => (name === SEEDANCE ? name : `${name} (démo)`)}
+        format={(name) => (isSeedance(name) ? name : `${name} (démo)`)}
         onChange={(model) =>
           updateForm({
             model,
             // Le 480p n’existe que chez Seedance.
-            resolution: model !== SEEDANCE && form.resolution === "480p" ? "720p" : form.resolution,
+            resolution: !isSeedance(model) && form.resolution === "480p" ? "720p" : form.resolution,
           })
         }
         className="h-12! shrink-0 px-3.5"

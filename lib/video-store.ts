@@ -4,7 +4,7 @@ import { firstFrame, labelOf, needsAi, outputRatio, readClip, totalOf, type Clip
 import { createCreationStore, type Creation } from "./creation-store"
 import { EDIT_TOOLS, type EditTool } from "./edit-tools"
 import { notify } from "./notice"
-import { SEEDANCE, type VideoJob, type VideoRequest } from "./seedance"
+import { isSeedance, SEEDANCE, type VideoJob, type VideoRequest } from "./seedance"
 import { GRADIENTS, presetById } from "./studio"
 
 // État de la création de vidéo. Le fonctionnement commun est dans creation-store.ts.
@@ -123,12 +123,13 @@ export async function generate(): Promise<boolean> {
     store.setError("Décris ta vidéo ou ajoute une image de début.")
     return false
   }
-  if (form.model !== SEEDANCE) {
+  if (!isSeedance(form.model)) {
     store.add([{ ...form, prompt }])
     return true
   }
   const effect = presetById(form.presetId)
   const answer = await ask("/api/video", {
+    model: form.model,
     prompt:
       effect.id === "general" ? prompt : `${prompt}\nEffet visuel et mouvement de caméra : ${effect.name}.`,
     ratio: form.ratio,

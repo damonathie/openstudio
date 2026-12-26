@@ -1,4 +1,4 @@
-import { SEEDANCE } from "./seedance"
+import { SEEDANCE_NAMES } from "./seedance"
 
 // Contenu de démonstration de la nouvelle interface. À remplacer par de vraies données.
 export const NAV = [
@@ -124,8 +124,8 @@ export const TRENDING = ["dolly-zoom", "neon-city", "fpv-drone", "bullet-time", 
 )
 
 // Seedance est réel, par la route app/api/video. Les autres sont des démonstrations.
-export const MODELS = [
-  { name: SEEDANCE, isNew: true },
+export const MODELS: { name: string; isNew?: boolean }[] = [
+  ...SEEDANCE_NAMES.map((name) => ({ name, isNew: true })),
   { name: "Aurora 2.0" },
   { name: "Aurora 2.0 Turbo" },
   { name: "Drift 1.5 Fast" },

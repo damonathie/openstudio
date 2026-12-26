@@ -27,13 +27,13 @@ demandent une IA (`ai` dans `lib/edit-tools.ts`) sont simulés.
 - `lib/clip.ts` et `lib/clip-export.ts` : la lecture, la transformation et l'export d'une vidéo importée.
 - `app/globals.css` : le thème.
 
-### Seedance 2.5 (vraies vidéos)
+### Seedance (vraies vidéos)
 
-Le modèle « Seedance 2.5 » passe par Vercel AI Gateway avec l'AI SDK. `app/api/video` lance la génération,
+Les modèles « Seedance » passent par Vercel AI Gateway avec l'AI SDK. `app/api/video` lance la génération,
 `app/api/video/status` la suit et renvoie le fichier, qui est ensuite gardé dans le navigateur. Chaque vidéo est payante.
 
-Copie `.env.example` sous le nom `.env.local` (jamais envoyé sur GitHub) et remplis-le. Pour essayer une autre version,
-ajoutes-y par exemple `SEEDANCE_MODEL=bytedance/seedance-2.6-flash` ; le prix affiché restera celui de la 2.5.
+Copie `.env.example` sous le nom `.env.local` (jamais envoyé sur GitHub) et remplis-le. Les modèles
+proposés et leurs tarifs sont dans `lib/seedance.ts`.
 
 Sur un site publié, ces routes sont coupées : n'importe quel visiteur pourrait dépenser ton crédit. Ajoute d'abord une
 connexion, puis `OPENSTUDIO_PUBLIC=oui`.

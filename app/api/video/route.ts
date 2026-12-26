@@ -1,8 +1,8 @@
 import { del, put } from "@vercel/blob"
 import { experimental_startVideo as startVideo } from "ai"
 
-import { SEEDANCE_RESOLUTIONS, sizeOf, type VideoJob, type VideoRequest } from "@/lib/seedance"
-import { fail, failFrom, INPUT_FOLDER, MODEL, refuse } from "@/lib/server/video-api"
+import { gatewayId, SEEDANCE_RESOLUTIONS, sizeOf, type VideoJob, type VideoRequest } from "@/lib/seedance"
+import { fail, failFrom, INPUT_FOLDER, refuse } from "@/lib/server/video-api"
 import { DURATIONS, RATIOS } from "@/lib/studio"
 
 const MAX_PROMPT = 4000
@@ -15,16 +15,17 @@ const isImage = (value: unknown): value is string =>
 // Ne garde que ce qui est attendu : ces réglages décident du prix.
 function read(body: Partial<VideoRequest> | null): VideoRequest | string {
   if (!body || typeof body.prompt !== "string") return "Demande illisible."
-  const { ratio, resolution, duration, sound, start, end } = body
+  const { model, ratio, resolution, duration, sound, start, end } = body
   const prompt = body.prompt.trim()
   if (prompt.length > MAX_PROMPT) return "Description trop longue."
   if (!isImage(start) || !isImage(end)) return "Image illisible ou trop lourde."
   if (!prompt && !start) return "Décris ta vidéo ou ajoute une image de début."
   if (end && !start) return "Ajoute aussi une image de début : Seedance va de l’une à l’autre."
+  if (!model || !gatewayId(model)) return "Modèle inconnu."
   if (!ratio || !RATIOS.includes(ratio)) return "Format inconnu."
   if (!resolution || !SEEDANCE_RESOLUTIONS.includes(resolution)) return "Résolution inconnue."
   if (!duration || !DURATIONS.includes(duration)) return "Durée inconnue."
-  return { prompt, ratio, resolution, duration, sound: sound === true, start, end }
+  return { model, prompt, ratio, resolution, duration, sound: sound === true, start, end }
 }
 
 // Seedance ne lit que des images en ligne : elles sont déposées sur Vercel Blob, puis effacées une fois la vidéo prête.
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
     for (const image of images) inputs.push(await upload(image))
     const [first, last] = inputs
     const { operation, warnings } = await startVideo({
-      model: MODEL,
+      model: gatewayId(settings.model)!,
       prompt: settings.prompt,
       // Avec une image de départ, la vidéo garde le format de cette image.
       aspectRatio: first ? "adaptive" : (settings.ratio as `${number}:${number}`),
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
       }),
     })
     if (warnings.length) console.warn("[vidéo]", warnings)
-    return Response.json({ operation, inputs } satisfies VideoJob)
+    return Response.json({ model: settings.model, operation, inputs } satisfies VideoJob)
   } catch (error) {
     if (inputs.length) await del(inputs).catch(() => {})
     return failFrom(error)

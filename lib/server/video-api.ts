@@ -2,9 +2,6 @@ import { RetryError } from "ai"
 
 // Outils communs aux routes de génération vidéo. À n’importer que côté serveur.
 
-// Identifiant chez Vercel AI Gateway. SEEDANCE_MODEL permet d’essayer une autre version sans toucher au code.
-export const MODEL = process.env.SEEDANCE_MODEL || "bytedance/seedance-2.5"
-
 // Dossier des images de départ dans Vercel Blob.
 export const INPUT_FOLDER = "openstudio/images-de-depart/"
 

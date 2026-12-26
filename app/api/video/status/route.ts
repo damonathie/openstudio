@@ -1,8 +1,8 @@
 import { del } from "@vercel/blob"
 import { experimental_getVideoStatus as getVideoStatus } from "ai"
 
-import type { VideoJob } from "@/lib/seedance"
-import { explain, fail, failFrom, INPUT_FOLDER, MODEL, refuse } from "@/lib/server/video-api"
+import { gatewayId, type VideoJob } from "@/lib/seedance"
+import { explain, fail, failFrom, INPUT_FOLDER, refuse } from "@/lib/server/video-api"
 
 // Seules les images déposées par OpenStudio peuvent être effacées.
 const isInput = (url: unknown): url is string => {
@@ -18,7 +18,8 @@ export async function POST(request: Request) {
   const refusal = refuse(request)
   if (refusal) return refusal
   const job = (await request.json().catch(() => null)) as VideoJob | null
-  if (!job?.operation) return fail("Demande illisible.", 400)
+  const model = gatewayId(job?.model)
+  if (!job?.operation || !model) return fail("Demande illisible.", 400)
 
   const clean = async () => {
     const inputs = (Array.isArray(job.inputs) ? job.inputs : []).filter(isInput)
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await getVideoStatus(MODEL, {
+    const result = await getVideoStatus(model, {
       operation: job.operation as Parameters<typeof getVideoStatus>[1]["operation"],
       abortSignal: request.signal,
     })
