@@ -1,19 +1,82 @@
-import { ImagePlusIcon } from "lucide-react"
+"use client"
+
+import { ImagePlusIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { generateImages, updateImageForm, useImageStore } from "@/lib/image-store"
+import { COUNTS, IMAGE_RATIOS, SUBJECTS } from "@/lib/images"
+import { pastedImage, readImage } from "@/lib/picture"
 
 import { GenerateButton } from "./generate-button"
+import { ImageInput } from "./image-input"
 
-const SETTINGS = [
-  { label: "Sujet", options: ["Scène", "Personnage", "Produit"] },
-  { label: "Format", options: ["16:9", "9:16", "1:1"] },
-  { label: "Images", options: ["1", "2", "4"], selected: "4" },
-]
+function Setting({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: string[]
+  onChange: (value: string) => void
+}) {
+  return (
+    <ToggleGroup
+      size="sm"
+      spacing={1}
+      value={[value]}
+      onValueChange={([next]) => next && onChange(next)}
+      aria-label={label}
+      className="rounded-lg bg-black/30 p-0.5"
+    >
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option}
+          value={option}
+          className="text-muted-foreground aria-pressed:text-foreground"
+        >
+          {option}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+function Reference({ image }: { image: string }) {
+  if (image) {
+    return (
+      <div className="relative size-14 shrink-0 overflow-hidden rounded-lg">
+        <img src={image} alt="Image de référence" className="size-full object-cover" />
+        <Button
+          variant="overlay"
+          size="icon-xs"
+          className="absolute top-0.5 right-0.5"
+          aria-label="Retirer l’image de référence"
+          onClick={() => updateImageForm({ reference: "" })}
+        >
+          <XIcon />
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div className="bg-secondary focus-within:ring-ring/60 relative grid size-9 shrink-0 place-items-center rounded-lg focus-within:ring-3 hover:bg-white/12">
+      <ImagePlusIcon className="size-4" />
+      <ImageInput
+        label="Ajouter une image de référence"
+        onImage={(reference) => updateImageForm({ reference })}
+      />
+    </div>
+  )
+}
 
 // Barre de création, posée au bas de la galerie.
-export function ImagePromptBar() {
+export function ImagePromptBar({ onGenerated }: { onGenerated: () => void }) {
+  const form = useImageStore((state) => state.form)
+  const error = useImageStore((state) => state.error)
   return (
     <section
       aria-label="Nouvelle image"
@@ -21,39 +84,51 @@ export function ImagePromptBar() {
     >
       <div className="min-w-0 flex-1">
         <div className="flex gap-2">
-          <Button variant="secondary" size="icon-lg" aria-label="Ajouter une image de référence">
-            <ImagePlusIcon />
-          </Button>
+          <Reference image={form.reference} />
           <Textarea
+            value={form.prompt}
+            onChange={(event) => updateImageForm({ prompt: event.target.value })}
+            onPaste={async (event) => {
+              const file = pastedImage(event.clipboardData)
+              if (!file) return
+              event.preventDefault()
+              const reference = await readImage(file)
+              if (reference) updateImageForm({ reference })
+            }}
             aria-label="Décris ton image"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "image-error" : undefined}
             placeholder="Une potière façonne un vase dans une cour ombragée"
-            className="min-h-14 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 focus-visible:ring-0 md:text-[15px]"
+            className="max-h-40 min-h-14 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 focus-visible:ring-0 aria-invalid:ring-0 md:text-[15px]"
           />
         </div>
+        {error ? (
+          <p id="image-error" role="alert" className="text-destructive px-1 text-[13px] font-medium">
+            {error}
+          </p>
+        ) : null}
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-2">
-          {SETTINGS.map(({ label, options, selected }) => (
-            <ToggleGroup
-              key={label}
-              size="sm"
-              spacing={1}
-              defaultValue={[selected ?? options[0]]}
-              aria-label={label}
-              className="rounded-lg bg-black/30 p-0.5"
-            >
-              {options.map((option) => (
-                <ToggleGroupItem
-                  key={option}
-                  value={option}
-                  className="text-muted-foreground aria-pressed:text-foreground"
-                >
-                  {option}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          ))}
+          <Setting
+            label="Sujet"
+            value={form.subject}
+            options={SUBJECTS}
+            onChange={(subject) => updateImageForm({ subject })}
+          />
+          <Setting
+            label="Format"
+            value={form.ratio}
+            options={IMAGE_RATIOS}
+            onChange={(ratio) => updateImageForm({ ratio })}
+          />
+          <Setting
+            label="Nombre d’images"
+            value={String(form.count)}
+            options={COUNTS.map(String)}
+            onChange={(count) => updateImageForm({ count: Number(count) })}
+          />
         </div>
       </div>
-      <GenerateButton href="/image" className="md:w-40" />
+      <GenerateButton onGenerate={() => generateImages() && onGenerated()} className="md:w-40" />
     </section>
   )
 }

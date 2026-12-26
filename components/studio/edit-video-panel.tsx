@@ -1,20 +1,38 @@
+"use client"
+
 import { FilmIcon } from "lucide-react"
 import Link from "next/link"
 
 import { EDIT_TOOLS } from "@/lib/edit-tools"
+import { VIDEO_HINT } from "@/lib/clip"
 import { cn } from "@/lib/utils"
+import { importClip, updateForm, useVideoStore } from "@/lib/video-store"
 
-import { DropZone } from "./drop-zone"
+import { FileZone } from "./file-zone"
 import { PanelTabs, VIDEO_TABS } from "./panel-tabs"
 import { NewBadge } from "./specs"
 import { PanelCard } from "./workspace"
 
 export function EditVideoPanel({ active }: { active: string }) {
+  const clip = useVideoStore((state) => state.form.clip)
   return (
     <>
       <PanelTabs label="Modes vidéo" tabs={VIDEO_TABS} active="edit" />
 
-      <DropZone icon={FilmIcon} title="Ajoute ta vidéo" hint="MP4, MOV ou depuis Médias" />
+      <FileZone
+        icon={FilmIcon}
+        title="Ajoute ta vidéo"
+        hint={VIDEO_HINT}
+        accept="video/*"
+        file={
+          clip && {
+            name: clip.name,
+            detail: `${Math.max(1, Math.round(clip.duration))} s · ${clip.width} × ${clip.height}`,
+          }
+        }
+        onFile={importClip}
+        onRemove={() => updateForm({ clip: null })}
+      />
 
       <PanelCard className="p-1.5" aria-label="Outils de modification">
         <ul className="flex flex-col gap-0.5">

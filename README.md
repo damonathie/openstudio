@@ -13,12 +13,18 @@ Puis ouvre http://localhost:3000. Next.js demande Node.js 20.9 ou plus récent.
 
 ## Nouvelle interface
 
-L'interface sombre, construite d'après la maquette, est à l'adresse `/`. Elle est purement visuelle pour l'instant : les
-boutons mènent d'un écran à l'autre, sans rien générer ni enregistrer.
+L'interface sombre est à l'adresse `/`. La création de vidéo y fonctionne : formulaire, effets, génération simulée,
+historique et fiche. L'image aussi : création, galerie, fiche, téléchargement en PNG et envoi vers la vidéo. L'audio aussi : lecture de texte par la voix du
+navigateur, changement de voix, bruitages (téléchargeables en WAV) ; seul le doublage est simulé. La modification de vidéo
+travaille sur un vrai fichier importé : lumière, cadrage, fin prolongée et netteté, avec export ; les outils qui
+demandent une IA (`ai` dans `lib/edit-tools.ts`) sont simulés.
 
 - `app/(studio)/` : les écrans Explorer, Vidéo (création, édition, presets, historique, fiche), Image et Audio (quatre modes, historique).
 - `components/studio/` : les mises en page et blocs partagés (`Workspace`, `CreateVideoPanel`, `PresetCard`...).
 - `lib/studio.ts`, `lib/edit-tools.ts`, `lib/audio.ts`, `lib/images.ts` : le contenu de démonstration.
+- `lib/video-store.ts` et `lib/image-store.ts` : l'état de la création de vidéos et d'images, gardé dans le navigateur grâce à `lib/creation-store.ts`. `generate` et `generateImages` sont les endroits où brancher un vrai moteur.
+- `lib/audio-store.ts`, `lib/audio-engine.ts` et `lib/audio-player.ts` : les créations audio, la fabrication des sons et leur lecture. Un vrai moteur vocal ou de doublage se branche dans `renderAudio`.
+- `lib/clip.ts` et `lib/clip-export.ts` : la lecture, la transformation et l'export d'une vidéo importée.
 - `app/globals.css` : le thème.
 
 La première version, fonctionnelle, reste disponible à l'adresse `/ancien`. Les sections suivantes la décrivent.

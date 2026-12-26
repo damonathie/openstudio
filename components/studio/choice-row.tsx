@@ -6,16 +6,24 @@ import { PanelCard } from "./workspace"
 export function ChoiceRow({
   label,
   options,
-  selected = options[0],
+  value,
+  onChange,
 }: {
   label: string
   options: string[]
-  selected?: string
+  value: string
+  onChange: (value: string) => void
 }) {
   return (
     <PanelCard className="shrink-0 pt-2.5">
       <span className="text-muted-foreground text-[13px]">{label}</span>
-      <ToggleGroup defaultValue={[selected]} spacing={1} aria-label={label} className="mt-1.5 w-full">
+      <ToggleGroup
+        value={[value]}
+        onValueChange={([next]) => next && onChange(next)}
+        spacing={1}
+        aria-label={label}
+        className="mt-1.5 w-full"
+      >
         {options.map((option) => (
           <ToggleGroupItem
             key={option}

@@ -1,13 +1,15 @@
 import { cn } from "@/lib/utils"
 
-// Forme d'onde décorative, toujours identique pour une même graine.
+// Forme d'onde décorative, toujours identique pour une même graine. progress (0 à 1) : la part déjà lue.
 export function Waveform({
   seed = 1,
   bars = 56,
+  progress = 0,
   className,
 }: {
   seed?: number
   bars?: number
+  progress?: number
   className?: string
 }) {
   const path = Array.from({ length: bars }, (_, i) => {
@@ -23,6 +25,15 @@ export function Waveform({
       className={cn("h-10", className)}
     >
       <path d={path} stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      {progress ? (
+        <path
+          d={path}
+          className="stroke-primary"
+          strokeWidth="2"
+          strokeLinecap="round"
+          style={{ clipPath: `inset(0 ${100 - progress * 100}% 0 0)` }}
+        />
+      ) : null}
     </svg>
   )
 }

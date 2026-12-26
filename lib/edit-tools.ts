@@ -19,6 +19,8 @@ export type EditTool = {
   // Choix proposés. Sans choix, l'outil demande une description.
   options?: string[]
   isNew?: boolean
+  // Demande un moteur d’IA : l’outil est seulement simulé.
+  ai?: boolean
 }
 
 // Les sept outils de transformation de la première version.
@@ -30,13 +32,14 @@ export const EDIT_TOOLS: EditTool[] = [
     title: "Change un détail, garde le reste",
     description: "Dis ce qui doit changer : un objet, une tenue, le ciel. Le reste du plan ne bouge pas.",
     icon: WandSparklesIcon,
+    ai: true,
   },
   {
     id: "extend",
     name: "Prolonger",
-    summary: "Ajouter une suite",
+    summary: "Tenir la fin",
     title: "Fais durer ton plan",
-    description: "La suite reprend à la dernière image, avec le même mouvement de caméra.",
+    description: "La dernière image est tenue avec un lent zoom, le temps d’une phrase ou d’un titre.",
     icon: FastForwardIcon,
     options: ["+5 s", "+10 s"],
   },
@@ -45,7 +48,7 @@ export const EDIT_TOOLS: EditTool[] = [
     name: "Recadrer",
     summary: "Changer de format",
     title: "Un plan, tous les formats",
-    description: "Passe du paysage au vertical ou au carré. Le décor manquant est complété autour du sujet.",
+    description: "Passe du paysage au vertical ou au carré, en choisissant la partie de l’image à garder.",
     icon: CropIcon,
     options: ["16:9", "9:16", "1:1"],
   },
@@ -54,7 +57,7 @@ export const EDIT_TOOLS: EditTool[] = [
     name: "Éclairer",
     summary: "Changer l’heure",
     title: "Même lieu, autre heure",
-    description: "La lumière et les ombres sont recalculées, le cadrage reste identique.",
+    description: "Les couleurs et la lumière changent, le cadrage reste identique.",
     icon: SunIcon,
     options: ["Soleil du soir", "Voile de poussière", "Ciel couvert", "Nuit en ville"],
   },
@@ -65,6 +68,7 @@ export const EDIT_TOOLS: EditTool[] = [
     title: "Isole ton sujet",
     description: "Le sujet est posé sur un fond transparent ou uni, prêt à rejoindre un autre décor.",
     icon: ScissorsIcon,
+    ai: true,
     options: ["Fond transparent", "Fond uni clair"],
     isNew: true,
   },
@@ -75,6 +79,7 @@ export const EDIT_TOOLS: EditTool[] = [
     title: "Efface les saccades",
     description: "Des images sont ajoutées entre les images existantes, pour un mouvement plus doux.",
     icon: WavesIcon,
+    ai: true,
     options: ["50 images/s", "100 images/s"],
   },
   {
@@ -82,9 +87,9 @@ export const EDIT_TOOLS: EditTool[] = [
     name: "Améliorer",
     summary: "Gagner en netteté",
     title: "Plus de détails, même image",
-    description: "Les contours et les textures sont affinés, sans changer l’image.",
+    description: "Les contours et le contraste sont renforcés, sans changer l’image.",
     icon: SparklesIcon,
-    options: ["1080p", "4K"],
+    options: ["Léger", "Marqué"],
     isNew: true,
   },
 ]

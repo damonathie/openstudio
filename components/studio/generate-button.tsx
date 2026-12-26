@@ -1,34 +1,34 @@
 import { SparkleIcon } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { LinkButton } from "./link-button"
 
+// Avec href, le bouton mène à un écran ; avec onGenerate, il lance l’action.
 export function GenerateButton({
   href,
-  credits,
+  onGenerate,
   className,
 }: {
-  href: string
-  credits?: number
+  href?: string
+  onGenerate?: () => void
   className?: string
 }) {
-  return (
-    <LinkButton
-      href={href}
-      variant="cta"
-      className={cn("h-12.5 shrink-0 gap-3 rounded-xl text-[15px] font-semibold", className)}
-    >
+  const style = cn("h-12.5 shrink-0 gap-3 rounded-xl text-[15px] font-semibold", className)
+  const content = (
+    <>
       Générer
-      <span className="flex items-center gap-1">
-        <SparkleIcon className="size-3.5 fill-current" />
-        {credits ? (
-          <>
-            {credits}
-            <span className="sr-only">crédits</span>
-          </>
-        ) : null}
-      </span>
+      <SparkleIcon className="size-3.5 fill-current" />
+    </>
+  )
+  return href ? (
+    <LinkButton href={href} variant="cta" className={style}>
+      {content}
     </LinkButton>
+  ) : (
+    <Button variant="cta" className={style} onClick={onGenerate}>
+      {content}
+    </Button>
   )
 }

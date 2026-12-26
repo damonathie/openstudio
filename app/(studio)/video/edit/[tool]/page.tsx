@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation"
+import { Suspense } from "react"
 
 import { EditView } from "@/components/studio/edit-view"
 import { EDIT_TOOLS } from "@/lib/edit-tools"
@@ -19,8 +20,16 @@ export async function generateMetadata({ params }: Props) {
   return { title: tool ? `${tool.name} | Modifier une vidéo` : "Modifier une vidéo" }
 }
 
-export default async function EditToolPage({ params }: Props) {
+async function Tool({ params }: Props) {
   const tool = await findTool(params)
   if (!tool) notFound()
-  return <EditView tool={tool} />
+  return <EditView toolId={tool.id} />
+}
+
+export default function EditToolPage({ params }: Props) {
+  return (
+    <Suspense>
+      <Tool params={params} />
+    </Suspense>
+  )
 }

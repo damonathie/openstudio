@@ -1,24 +1,29 @@
-import { notFound } from "next/navigation"
+import { Suspense } from "react"
 
 import { HistoryView } from "@/components/studio/history-view"
 import { VideoDetail } from "@/components/studio/video-detail"
-import { VIDEOS } from "@/lib/studio"
+
+type Props = { params: Promise<{ id: string }> }
 
 export const metadata = { title: "Fiche de la vidéo" }
 
+// Les autres vidéos n’existent que dans le navigateur : elles sont cherchées à l’affichage.
 export function generateStaticParams() {
-  return VIDEOS.map(({ id }) => ({ id }))
+  return [{ id: "sailboat" }]
 }
 
-export default async function VideoDetailPage({ params }: { params: Promise<{ id: string }> }) {
+async function Detail({ params }: Props) {
   const { id } = await params
-  const video = VIDEOS.find((v) => v.id === id)
-  if (!video) notFound()
+  return <VideoDetail id={id} />
+}
 
+export default function VideoDetailPage({ params }: Props) {
   return (
     <>
       <HistoryView />
-      <VideoDetail video={video} />
+      <Suspense>
+        <Detail params={params} />
+      </Suspense>
     </>
   )
 }

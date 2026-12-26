@@ -1,6 +1,7 @@
+"use client"
+
 import {
-  AtSignIcon,
-  ChevronRightIcon,
+  BoxIcon,
   ClockIcon,
   GemIcon,
   ImageIcon,
@@ -8,48 +9,83 @@ import {
   RectangleHorizontalIcon,
   SparklesIcon,
   Volume2Icon,
+  VolumeXIcon,
+  XIcon,
 } from "lucide-react"
+import { useRouter } from "next/navigation"
 
-import { LinkButton } from "@/components/studio/link-button"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { GRADIENTS } from "@/lib/studio"
+import { Toggle } from "@/components/ui/toggle"
+import { DURATIONS, GRADIENTS, MODELS, presetById, RATIOS, RESOLUTIONS } from "@/lib/studio"
+import { generate, updateForm, useVideoStore } from "@/lib/video-store"
 
 import { GenerateButton } from "./generate-button"
+import { ImageInput } from "./image-input"
+import { LinkButton } from "./link-button"
 import { PanelTabs, VIDEO_TABS } from "./panel-tabs"
+import { SettingSelect } from "./setting-select"
 import { PanelCard } from "./workspace"
 
-function FrameSlot({ label }: { label: string }) {
+function FrameSlot({
+  label,
+  image,
+  onChange,
+}: {
+  label: string
+  image: string
+  onChange: (image: string) => void
+}) {
+  if (image) {
+    return (
+      <div className="relative h-26 flex-1 overflow-hidden rounded-lg">
+        <img src={image} alt={label} className="size-full object-cover" />
+        <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium">
+          {label}
+        </span>
+        <Button
+          variant="overlay"
+          size="icon-sm"
+          className="absolute top-1.5 right-1.5"
+          aria-label={`Retirer : ${label}`}
+          onClick={() => onChange("")}
+        >
+          <XIcon />
+        </Button>
+      </div>
+    )
+  }
   return (
-    <button
-      type="button"
-      className="focus-visible:ring-ring/60 relative flex h-26 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/12 bg-white/[0.025] pt-2 text-[13px] outline-none hover:bg-white/5 focus-visible:ring-3"
-    >
+    <div className="focus-within:ring-ring/60 relative flex h-26 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/12 bg-white/[0.025] pt-2 text-[13px] focus-within:ring-3 hover:bg-white/5">
       <span className="text-muted-foreground absolute top-1.5 right-2 text-[11px]">Facultatif</span>
       <span className="grid size-8 place-items-center rounded-lg bg-white/7">
         <ImageIcon className="size-4" />
       </span>
       {label}
-    </button>
+      <ImageInput label={`Importer : ${label}`} onImage={onChange} />
+    </div>
   )
 }
 
-const SETTINGS = [
-  { label: "Durée", value: "8 s", icon: ClockIcon },
-  { label: "Format", value: "16:9", icon: RectangleHorizontalIcon },
-  { label: "Résolution", value: "1080p", icon: GemIcon },
-]
+const TOGGLE =
+  "bg-secondary text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground font-semibold"
 
-export function CreateVideoPanel({ prompt }: { prompt?: string }) {
+export function CreateVideoPanel() {
+  const router = useRouter()
+  const form = useVideoStore((state) => state.form)
+  const error = useVideoStore((state) => state.error)
+  const preset = presetById(form.presetId)
+
   return (
     <>
       <PanelTabs label="Modes vidéo" tabs={VIDEO_TABS} active="create" />
 
       <section
         aria-label="Effet"
-        style={{ backgroundImage: GRADIENTS.general }}
-        className="relative flex h-29 shrink-0 flex-col justify-end rounded-xl border bg-origin-border p-3.5"
+        style={{ backgroundImage: preset.id === "general" ? GRADIENTS.general : preset.scene }}
+        className="relative flex h-29 shrink-0 flex-col justify-end overflow-hidden rounded-xl border bg-origin-border p-3.5"
       >
+        <span aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/65 to-transparent" />
         <LinkButton
           href="/video/presets"
           variant="overlay"
@@ -59,68 +95,89 @@ export function CreateVideoPanel({ prompt }: { prompt?: string }) {
           <PencilIcon />
           Changer
         </LinkButton>
-        <strong className="title-caps text-primary text-[17px] leading-tight">Général</strong>
-        <span className="text-[13px] text-white/85">Aurora 2.0</span>
+        <strong className="title-caps text-primary relative text-[17px] leading-tight">{preset.name}</strong>
+        <span className="relative text-[13px] text-white/85">{form.model}</span>
       </section>
 
-      <PanelCard className="flex gap-2 p-2" aria-label="Images de début et de fin">
-        <FrameSlot label="Image de début" />
-        <FrameSlot label="Image de fin" />
+      <PanelCard className="flex shrink-0 gap-2 p-2" aria-label="Images de début et de fin">
+        <FrameSlot label="Image de début" image={form.start} onChange={(start) => updateForm({ start })} />
+        <FrameSlot label="Image de fin" image={form.end} onChange={(end) => updateForm({ end })} />
       </PanelCard>
 
-      <PanelCard>
+      <PanelCard className={error ? "border-destructive shrink-0" : "shrink-0"}>
         <label htmlFor="prompt" className="text-muted-foreground text-[13px]">
           Description
         </label>
         <Textarea
           id="prompt"
-          key={prompt}
-          defaultValue={prompt}
-          placeholder="Décris ta vidéo, par exemple « une femme marche dans une ville éclairée au néon ». Ajoute des éléments avec @"
-          className="mt-1 mb-2 min-h-22 resize-none rounded-none border-0 bg-transparent p-0 leading-normal focus-visible:ring-0 md:text-sm"
+          value={form.prompt}
+          onChange={(event) => updateForm({ prompt: event.target.value })}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "prompt-error" : undefined}
+          placeholder="Décris ta vidéo, par exemple « une femme marche dans une ville éclairée au néon »."
+          className="mt-1 mb-2 max-h-60 min-h-22 resize-none rounded-none border-0 bg-transparent p-0 leading-normal focus-visible:ring-0 aria-invalid:ring-0 md:text-sm"
         />
         <div className="flex flex-wrap gap-1.5">
-          <Button variant="secondary" size="sm" className="font-semibold">
-            <SparklesIcon className="text-primary" />
+          <Toggle
+            size="sm"
+            pressed={form.enhance}
+            onPressedChange={(enhance) => updateForm({ enhance })}
+            className={TOGGLE}
+          >
+            <SparklesIcon className="group-aria-pressed/toggle:text-primary" />
             Texte enrichi
-          </Button>
-          <Button variant="secondary" size="sm" className="font-semibold" aria-label="Son activé">
-            <Volume2Icon />
+          </Toggle>
+          <Toggle
+            size="sm"
+            pressed={form.sound}
+            onPressedChange={(sound) => updateForm({ sound })}
+            className={TOGGLE}
+          >
+            {form.sound ? <Volume2Icon /> : <VolumeXIcon />}
             Son
-          </Button>
-          <Button variant="secondary" size="sm" className="font-semibold">
-            <AtSignIcon />
-            Éléments
-          </Button>
+          </Toggle>
         </div>
       </PanelCard>
+      {error ? (
+        <p id="prompt-error" role="alert" className="text-destructive -mt-1 px-1 text-[13px] font-medium">
+          {error}
+        </p>
+      ) : null}
 
-      <button
-        type="button"
-        className="bg-card focus-visible:ring-ring/60 flex shrink-0 items-center justify-between rounded-xl border px-3.5 py-2 text-left outline-none hover:bg-white/8 focus-visible:ring-3"
-      >
-        <span>
-          <span className="text-muted-foreground block text-xs">Modèle</span>
-          <span className="text-sm font-semibold">Aurora 2.0</span>
-        </span>
-        <ChevronRightIcon className="text-muted-foreground size-4" />
-      </button>
-
-      <div className="grid grid-cols-3 gap-2">
-        {SETTINGS.map(({ label, value, icon: Icon }) => (
-          <Button
-            key={label}
-            variant="ghost"
-            aria-label={`${label} : ${value}`}
-            className="bg-card border-border h-10 justify-start rounded-xl px-3 font-semibold"
-          >
-            <Icon />
-            {value}
-          </Button>
-        ))}
+      <SettingSelect
+        label="Modèle"
+        icon={BoxIcon}
+        value={form.model}
+        options={MODELS.map((model) => model.name)}
+        onChange={(model) => updateForm({ model })}
+        className="h-12! shrink-0 px-3.5"
+      />
+      <div className="grid shrink-0 grid-cols-[1fr_1.12fr_1.22fr] gap-2">
+        <SettingSelect
+          label="Durée"
+          icon={ClockIcon}
+          value={form.duration}
+          options={DURATIONS}
+          format={(seconds) => `${seconds} s`}
+          onChange={(duration) => updateForm({ duration })}
+        />
+        <SettingSelect
+          label="Format"
+          icon={RectangleHorizontalIcon}
+          value={form.ratio}
+          options={RATIOS}
+          onChange={(ratio) => updateForm({ ratio })}
+        />
+        <SettingSelect
+          label="Résolution"
+          icon={GemIcon}
+          value={form.resolution}
+          options={RESOLUTIONS}
+          onChange={(resolution) => updateForm({ resolution })}
+        />
       </div>
 
-      <GenerateButton href="/video/history" credits={30} />
+      <GenerateButton onGenerate={() => generate() && router.push("/video/history")} />
     </>
   )
 }

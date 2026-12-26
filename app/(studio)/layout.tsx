@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 
+import { Notice } from "@/components/studio/notice"
 import { SiteHeader } from "@/components/studio/site-header"
 
 import "../globals.css"
@@ -15,6 +16,7 @@ export default function StudioLayout({ children }: Readonly<{ children: React.Re
       <body className="flex min-h-dvh flex-col lg:h-dvh">
         <SiteHeader />
         {children}
+        <Notice />
       </body>
     </html>
   )

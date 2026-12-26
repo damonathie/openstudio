@@ -1,29 +1,12 @@
-import { ImageIcon, PlayIcon } from "lucide-react"
+import { PlayIcon } from "lucide-react"
 
 import { CreateVideoPanel } from "@/components/studio/create-video-panel"
 import { StageToolbar } from "@/components/studio/stage-toolbar"
+import { UploadStep } from "@/components/studio/upload-step"
 import { Workspace } from "@/components/studio/workspace"
 import { GRADIENTS } from "@/lib/studio"
 
 export const metadata = { title: "Vidéo" }
-
-function UploadStep() {
-  return (
-    <button
-      type="button"
-      className="bg-card focus-visible:ring-ring/60 relative flex size-full flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border border-dashed border-white/15 pb-4 outline-none hover:bg-white/8 focus-visible:ring-3"
-    >
-      <ImageIcon className="mb-1.5 size-6" />
-      <span className="title-caps text-[15px]">Importe une image</span>
-      <span className="text-muted-foreground text-xs">ou colle-la directement</span>
-      <span
-        aria-hidden="true"
-        style={{ backgroundImage: GRADIENTS.upload }}
-        className="border-primary absolute -bottom-12 left-5 h-22 w-33 -rotate-6 rounded-lg border-2"
-      />
-    </button>
-  )
-}
 
 function PresetStep() {
   return (
