@@ -2,6 +2,7 @@
 
 import { DownloadIcon, HeartIcon, LayoutGridIcon, Maximize2Icon, PlayIcon, Rows2Icon } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 
 import { LinkButton } from "@/components/studio/link-button"
@@ -11,8 +12,9 @@ import { Slider } from "@/components/ui/slider"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { isReady, madeOn, progressOf } from "@/lib/creation-store"
 import { downloadVideo, useClipExport } from "@/lib/clip-export"
+import { notify } from "@/lib/notice"
 import { cn } from "@/lib/utils"
-import { removeVideo, toggleFavorite, useVideoStore, type Video } from "@/lib/video-store"
+import { recreate, removeVideo, toggleFavorite, useVideoStore, type Video } from "@/lib/video-store"
 
 import { CreateVideoPanel } from "./create-video-panel"
 import { Specs } from "./specs"
@@ -20,7 +22,38 @@ import { StageToolbar } from "./stage-toolbar"
 import { VideoFrame } from "./video-frame"
 import { Workspace } from "./workspace"
 
-function GeneratingTile({ video, progress, compact }: { video: Video; progress: number; compact: boolean }) {
+const elapsed = (duration: number) => {
+  const seconds = Math.max(0, Math.floor(duration / 1000))
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`
+}
+
+function FailedTile({ video }: { video: Video }) {
+  const router = useRouter()
+  return (
+    <div className="bg-card border-destructive/50 flex aspect-video w-full flex-col items-center justify-center rounded-xl border p-4 text-center">
+      <strong className="text-sm font-semibold">Cette vidéo n’a pas pu être créée</strong>
+      <p className="text-muted-foreground mt-1 max-w-110 text-[13px]">{video.failed}</p>
+      <div className="mt-4 flex gap-2">
+        <Button
+          variant="secondary"
+          className="font-semibold"
+          onClick={() => {
+            recreate(video)
+            notify("Réglages repris : modifie-les ou relance")
+            router.push("/video")
+          }}
+        >
+          Reprendre
+        </Button>
+        <Button variant="ghost" onClick={() => removeVideo(video.id, "Vidéo retirée")}>
+          Retirer
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function GeneratingTile({ video, now, compact }: { video: Video; now: number; compact: boolean }) {
   return (
     <div
       className={cn(
@@ -40,24 +73,36 @@ function GeneratingTile({ video, progress, compact }: { video: Video; progress: 
           </svg>
           <h2 className="title-caps mt-6 text-lg">Ta vidéo est en cours de création</h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            Quelques secondes suffisent. Tu peux continuer à créer.
+            {video.job
+              ? "Compte quelques minutes. Tu peux continuer à créer, ou fermer la page et revenir."
+              : "Quelques secondes suffisent. Tu peux continuer à créer."}
           </p>
         </>
       )}
-      <Progress
-        value={progress}
-        aria-label="Avancement de la génération"
-        className="mt-3 w-full max-w-76 flex-row-reverse flex-nowrap items-center"
-      >
-        <ProgressValue className="text-foreground font-semibold" />
-      </Progress>
+      {video.job ? (
+        // Seedance n’indique pas son avancement : on montre le temps écoulé.
+        <p className="mt-3 text-sm font-semibold tabular-nums">{elapsed(now - video.createdAt)}</p>
+      ) : (
+        <Progress
+          value={progressOf(video, now)}
+          aria-label="Avancement de la génération"
+          className="mt-3 w-full max-w-76 flex-row-reverse flex-nowrap items-center"
+        >
+          <ProgressValue className="text-foreground font-semibold" />
+        </Progress>
+      )}
       <Button
         variant="secondary"
         size={compact ? "sm" : "default"}
         className="mt-4 px-3.5 font-semibold"
-        onClick={() => removeVideo(video.id, "Génération annulée")}
+        onClick={() =>
+          removeVideo(
+            video.id,
+            video.job ? "Vidéo retirée : la génération déjà lancée reste facturée" : "Génération annulée"
+          )
+        }
       >
-        Annuler
+        {video.job ? "Retirer" : "Annuler"}
       </Button>
     </div>
   )
@@ -170,13 +215,15 @@ export function HistoryView() {
               )}
               style={grid ? undefined : { maxWidth: `${size}%` }}
             >
-              {ready ? (
+              {video.failed ? (
+                <FailedTile video={video} />
+              ) : ready ? (
                 <ReadyTile video={video} />
               ) : (
-                <GeneratingTile video={video} progress={progressOf(video, now)} compact={grid || size < 65} />
+                <GeneratingTile video={video} now={now} compact={grid || size < 65} />
               )}
               <div className="flex flex-col gap-2 text-sm">
-                {ready ? null : (
+                {ready || video.failed ? null : (
                   <span className="text-primary mt-1 flex items-center gap-1.5 text-[13px] font-medium">
                     <span className="bg-primary size-1.5 rounded-full" />
                     En cours

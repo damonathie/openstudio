@@ -7,9 +7,17 @@ import { createStorage } from "./storage"
 
 // Socle commun à la création de vidéos et d’images : un formulaire et une liste de créations, partagés par
 // tous les écrans et gardés dans le navigateur. La génération est simulée : une création est prête quand
-// son heure « readyAt » est passée, même après un rechargement.
+// son heure « readyAt » est passée, même après un rechargement. Une vraie génération n’a pas d’heure connue :
+// son « readyAt » reste infini jusqu’à l’arrivée du résultat (voir update).
 
-export type Creation = { id: string; createdAt: number; readyAt: number; favorite: boolean }
+export type Creation = {
+  id: string
+  createdAt: number
+  readyAt: number
+  favorite: boolean
+  // Raison de l’échec, si la génération n’a pas abouti.
+  failed?: string
+}
 
 type State<Form, Item> = { loaded: boolean; now: number; form: Form; error: string; items: Item[] }
 
@@ -39,6 +47,7 @@ export function createCreationStore<Form extends object, Item extends Creation>(
   generationMs,
   readyNotice,
   filesOf = () => [],
+  onLoad = () => {},
 }: {
   // Nom de la base dans le navigateur.
   name: string
@@ -48,6 +57,8 @@ export function createCreationStore<Form extends object, Item extends Creation>(
   readyNotice: (count: number) => string
   // Les fichiers dont le formulaire et les créations ont encore besoin ; les autres sont effacés.
   filesOf?: (form: Form, items: Item[]) => string[]
+  // Appelé quand le travail enregistré vient d’être lu.
+  onLoad?: () => void
 }) {
   const INITIAL: State<Form, Item> = { loaded: false, now: 0, form: emptyForm, error: "", items: examples }
 
@@ -73,7 +84,7 @@ export function createCreationStore<Form extends object, Item extends Creation>(
 
   // L’horloge ne tourne que pendant une génération.
   function watchJobs() {
-    const pending = state.items.some((item) => !isReady(item, Date.now()))
+    const pending = state.items.some((item) => !item.failed && !isReady(item, Date.now()))
     if (pending && !ticker) ticker = setInterval(tick, 200)
     if (!pending) {
       clearInterval(ticker)
@@ -140,6 +151,7 @@ export function createCreationStore<Form extends object, Item extends Creation>(
     }
     early = {}
     watchJobs()
+    onLoad()
   }
 
   function start() {
@@ -176,6 +188,7 @@ export function createCreationStore<Form extends object, Item extends Creation>(
       ),
 
     getForm: () => state.form,
+    getItems: () => state.items,
 
     updateForm(patch: Partial<Form>) {
       start()
@@ -207,6 +220,12 @@ export function createCreationStore<Form extends object, Item extends Creation>(
       )
       set({ now, error: "", items: [...items, ...state.items] }, true)
       watchJobs()
+    },
+
+    update(id: string, patch: Partial<Item>) {
+      set({ items: state.items.map((item) => (item.id === id ? { ...item, ...patch } : item)) }, true)
+      // Annonce aussitôt une création qui vient d’arriver.
+      tick()
     },
 
     remove(id: string, notice: string) {

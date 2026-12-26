@@ -1,3 +1,5 @@
+import { SEEDANCE } from "./seedance"
+
 // Contenu de démonstration de la nouvelle interface. À remplacer par de vraies données.
 export const NAV = [
   { label: "Explorer", href: "/" },
@@ -121,9 +123,11 @@ export const TRENDING = ["dolly-zoom", "neon-city", "fpv-drone", "bullet-time", 
   (id) => PRESETS.find((p) => p.id === id)!
 )
 
+// Seedance est réel, par la route app/api/video. Les autres sont des démonstrations.
 export const MODELS = [
-  { name: "Aurora 2.0", isNew: true },
-  { name: "Aurora 2.0 Turbo", isNew: true },
+  { name: SEEDANCE, isNew: true },
+  { name: "Aurora 2.0" },
+  { name: "Aurora 2.0 Turbo" },
   { name: "Drift 1.5 Fast" },
   { name: "Drift 1.5" },
   { name: "Lumen Pro" },

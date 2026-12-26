@@ -13,10 +13,12 @@ import {
   XIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Toggle } from "@/components/ui/toggle"
+import { estimateCost, SEEDANCE, SEEDANCE_RESOLUTIONS } from "@/lib/seedance"
 import { DURATIONS, GRADIENTS, MODELS, presetById, RATIOS, RESOLUTIONS } from "@/lib/studio"
 import { generate, updateForm, useVideoStore } from "@/lib/video-store"
 
@@ -67,6 +69,9 @@ function FrameSlot({
   )
 }
 
+const dollars = (value: number) =>
+  value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 const TOGGLE =
   "bg-secondary text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground font-semibold"
 
@@ -75,6 +80,8 @@ export function CreateVideoPanel() {
   const form = useVideoStore((state) => state.form)
   const error = useVideoStore((state) => state.error)
   const preset = presetById(form.presetId)
+  const real = form.model === SEEDANCE
+  const [busy, setBusy] = useState(false)
 
   return (
     <>
@@ -118,15 +125,17 @@ export function CreateVideoPanel() {
           className="mt-1 mb-2 max-h-60 min-h-22 resize-none rounded-none border-0 bg-transparent p-0 leading-normal focus-visible:ring-0 aria-invalid:ring-0 md:text-sm"
         />
         <div className="flex flex-wrap gap-1.5">
-          <Toggle
-            size="sm"
-            pressed={form.enhance}
-            onPressedChange={(enhance) => updateForm({ enhance })}
-            className={TOGGLE}
-          >
-            <SparklesIcon className="group-aria-pressed/toggle:text-primary" />
-            Texte enrichi
-          </Toggle>
+          {real ? null : (
+            <Toggle
+              size="sm"
+              pressed={form.enhance}
+              onPressedChange={(enhance) => updateForm({ enhance })}
+              className={TOGGLE}
+            >
+              <SparklesIcon className="group-aria-pressed/toggle:text-primary" />
+              Texte enrichi
+            </Toggle>
+          )}
           <Toggle
             size="sm"
             pressed={form.sound}
@@ -149,7 +158,14 @@ export function CreateVideoPanel() {
         icon={BoxIcon}
         value={form.model}
         options={MODELS.map((model) => model.name)}
-        onChange={(model) => updateForm({ model })}
+        format={(name) => (name === SEEDANCE ? name : `${name} (démo)`)}
+        onChange={(model) =>
+          updateForm({
+            model,
+            // Le 480p n’existe que chez Seedance.
+            resolution: model !== SEEDANCE && form.resolution === "480p" ? "720p" : form.resolution,
+          })
+        }
         className="h-12! shrink-0 px-3.5"
       />
       <div className="grid shrink-0 grid-cols-[1fr_1.12fr_1.22fr] gap-2">
@@ -172,12 +188,25 @@ export function CreateVideoPanel() {
           label="Résolution"
           icon={GemIcon}
           value={form.resolution}
-          options={RESOLUTIONS}
+          options={real ? SEEDANCE_RESOLUTIONS : RESOLUTIONS}
           onChange={(resolution) => updateForm({ resolution })}
         />
       </div>
 
-      <GenerateButton onGenerate={() => generate() && router.push("/video/history")} />
+      <p className="text-muted-foreground px-1 text-[13px]">
+        {real
+          ? `Génération réelle et payante : environ ${dollars(estimateCost(form))} $ de crédit Vercel.`
+          : "Démonstration gratuite : aucun vrai moteur n’est appelé."}
+      </p>
+      <GenerateButton
+        busy={busy}
+        onGenerate={async () => {
+          setBusy(true)
+          const started = await generate()
+          setBusy(false)
+          if (started) router.push("/video/history")
+        }}
+      />
     </>
   )
 }

@@ -4,6 +4,7 @@ import { firstFrame, labelOf, needsAi, outputRatio, readClip, totalOf, type Clip
 import { createCreationStore, type Creation } from "./creation-store"
 import { EDIT_TOOLS, type EditTool } from "./edit-tools"
 import { notify } from "./notice"
+import { SEEDANCE, type VideoJob, type VideoRequest } from "./seedance"
 import { GRADIENTS, presetById } from "./studio"
 
 // État de la création de vidéo. Le fonctionnement commun est dans creation-store.ts.
@@ -36,6 +37,10 @@ export type Video = VideoSettings &
     scene?: string
     // Présent si la vidéo vient de « Modifier ».
     edit?: Edit
+    // Génération en cours chez Seedance, puis le fichier obtenu et sa vignette.
+    job?: VideoJob
+    clip?: Clip
+    poster?: string
   }
 
 const EXAMPLE: Video = {
@@ -63,10 +68,10 @@ const store = createCreationStore<VideoForm, Video>({
   emptyForm: {
     prompt: "",
     presetId: "general",
-    model: "Aurora 2.0",
-    duration: 8,
+    model: SEEDANCE,
+    duration: 5,
     ratio: "16:9",
-    resolution: "1080p",
+    resolution: "720p",
     enhance: true,
     sound: true,
     start: "",
@@ -78,8 +83,9 @@ const store = createCreationStore<VideoForm, Video>({
   examples: [EXAMPLE],
   generationMs: 12_000,
   readyNotice: (count) => (count > 1 ? "Tes vidéos sont prêtes" : "Ta vidéo est prête"),
+  onLoad: () => watchSeedance(),
   filesOf: ({ clip }, items) =>
-    [clip, ...items.map((item) => item.edit?.clip)].flatMap((file) => file?.id ?? []),
+    [clip, ...items.map((item) => item.edit?.clip ?? item.clip)].flatMap((file) => file?.id ?? []),
 })
 
 export const useVideoStore = store.useStore
@@ -109,16 +115,106 @@ const settingsOf = ({
   end,
 })
 
-// Lance une génération. Renvoie false s’il manque de quoi décrire la vidéo.
-export function generate(): boolean {
+// Lance une génération. Renvoie false si elle n’a pas pu partir : la raison est alors affichée.
+export async function generate(): Promise<boolean> {
   const form = settingsOf(store.getForm())
   const prompt = form.prompt.trim()
   if (!prompt && !form.start) {
     store.setError("Décris ta vidéo ou ajoute une image de début.")
     return false
   }
-  store.add([{ ...form, prompt }])
+  if (form.model !== SEEDANCE) {
+    store.add([{ ...form, prompt }])
+    return true
+  }
+  const effect = presetById(form.presetId)
+  const answer = await ask("/api/video", {
+    prompt:
+      effect.id === "general" ? prompt : `${prompt}\nEffet visuel et mouvement de caméra : ${effect.name}.`,
+    ratio: form.ratio,
+    resolution: form.resolution,
+    duration: form.duration,
+    sound: form.sound,
+    start: form.start,
+    end: form.end,
+  } satisfies VideoRequest)
+  if ("error" in answer) {
+    store.setError(answer.error)
+    return false
+  }
+  store.add([{ ...form, prompt, job: (await answer.response.json()) as VideoJob }], Infinity)
+  watchSeedance()
   return true
+}
+
+type Answer = { response: Response } | { error: string; final: boolean }
+
+async function ask(url: string, body: unknown): Promise<Answer> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    })
+    if (response.ok) return { response }
+    const { error } = (await response.json().catch(() => ({}))) as { error?: string }
+    return { error: error ?? "Le serveur n’a pas répondu correctement.", final: response.status === 422 }
+  } catch {
+    return { error: "Connexion impossible : vérifie ta connexion internet.", final: false }
+  }
+}
+
+const CHECK_EVERY = 5_000
+const GIVE_UP_AFTER = 60 * 60_000
+let watcher: ReturnType<typeof setTimeout> | undefined
+
+// Demande des nouvelles des générations en cours, même après un rechargement de la page.
+function watchSeedance() {
+  watcher ??= setTimeout(checkSeedance, CHECK_EVERY)
+}
+
+async function checkSeedance() {
+  const running = store.getItems().filter((video) => video.job && !video.clip && !video.failed)
+  await Promise.all(running.map(check))
+  watcher = undefined
+  if (store.getItems().some((video) => video.job && !video.clip && !video.failed)) watchSeedance()
+}
+
+async function check(video: Video) {
+  const answer = await ask("/api/video/status", video.job)
+  if ("error" in answer) {
+    // Une coupure passagère ne fait pas perdre une vidéo déjà payée.
+    if (answer.final) store.update(video.id, { failed: answer.error })
+    else if (Date.now() - video.createdAt > GIVE_UP_AFTER) {
+      store.update(video.id, { failed: `Sans nouvelles de Seedance. ${answer.error}` })
+    }
+    return
+  }
+  if (answer.response.headers.get("content-type")?.includes("json")) return
+  try {
+    const file = await answer.response.blob()
+    const clip = await readClip(new File([file], `${video.id}.mp4`, { type: file.type }))
+    if (!clip) return store.update(video.id, { failed: "La vidéo reçue est illisible." })
+    // Même identifiant dans tous les onglets : le fichier n’est gardé qu’une fois.
+    const kept = { ...clip, id: video.id }
+    store.addFile(video.id, file)
+    store.update(video.id, {
+      clip: kept,
+      poster: await firstFrame(file, asIs(kept)).catch(() => undefined),
+      ratio: outputRatio(asIs(kept)),
+      readyAt: Date.now(),
+    })
+  } catch {
+    // Téléchargement coupé : nouvel essai au prochain passage.
+  }
+}
+
+// La vidéo sans aucune modification.
+export const asIs = (clip: Clip): Edit => ({ tool: "original", option: "", framing: 50, clip })
+
+// Envoie la vidéo obtenue dans « Modifier ».
+export function editVideo(video: Video) {
+  if (video.clip) updateForm({ clip: { ...video.clip, name: `${video.prompt.slice(0, 40) || "Vidéo"}.mp4` } })
 }
 
 // Reprend les réglages d’une vidéo dans le formulaire.
@@ -178,5 +274,9 @@ export async function applyEdit(tool: EditTool): Promise<string> {
 
 export const toolOf = (id: string) => EDIT_TOOLS.find((tool) => tool.id === id)!
 
-export const sceneOf = (video: Pick<Video, "scene" | "start" | "presetId">) =>
-  video.start ? `url("${video.start}")` : (video.scene ?? presetById(video.presetId).scene)
+export const sceneOf = (video: Pick<Video, "scene" | "poster" | "start" | "presetId">) =>
+  video.poster
+    ? `url("${video.poster}")`
+    : video.start
+      ? `url("${video.start}")`
+      : (video.scene ?? presetById(video.presetId).scene)

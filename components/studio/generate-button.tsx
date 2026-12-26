@@ -9,16 +9,19 @@ import { LinkButton } from "./link-button"
 export function GenerateButton({
   href,
   onGenerate,
+  busy = false,
   className,
 }: {
   href?: string
   onGenerate?: () => void
+  // Demande en cours d’envoi.
+  busy?: boolean
   className?: string
 }) {
   const style = cn("h-12.5 shrink-0 gap-3 rounded-xl text-[15px] font-semibold", className)
   const content = (
     <>
-      Générer
+      {busy ? "Envoi…" : "Générer"}
       <SparkleIcon className="size-3.5 fill-current" />
     </>
   )
@@ -27,7 +30,7 @@ export function GenerateButton({
       {content}
     </LinkButton>
   ) : (
-    <Button variant="cta" className={style} onClick={onGenerate}>
+    <Button variant="cta" className={style} disabled={busy} onClick={onGenerate}>
       {content}
     </Button>
   )
