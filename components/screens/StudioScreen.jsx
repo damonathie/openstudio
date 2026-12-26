@@ -1,4 +1,5 @@
 import ChoiceGroup from '@/components/ChoiceGroup';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -84,8 +85,7 @@ export default function StudioScreen({ v }) {
                     height: '100%',
                     objectFit: 'cover',
                     filter: v.dim,
-                    animation: v.stageAnim,
-                    animationPlayState: v.playState
+                    animation: v.stageAnim
                   }}
                 />
               ) : null}
@@ -272,8 +272,7 @@ export default function StudioScreen({ v }) {
                     background: 'var(--blue)',
                     transformOrigin: 'left',
                     transform: 'scaleX(0)',
-                    animation: v.barAnim,
-                    animationPlayState: v.playState
+                    animation: v.barAnim
                   }}
                 />
               </div>
@@ -803,9 +802,17 @@ export default function StudioScreen({ v }) {
                 <Button variant="secondary" size="touch" className="h-12 flex-1" onClick={v.download}>
                   Télécharger
                 </Button>
-                <Button variant="destructive" size="touch" className="h-12 flex-1" onClick={v.removeClip}>
-                  Supprimer
-                </Button>
+                <ConfirmDialog
+                  trigger={
+                    <Button variant="destructive" size="touch" className="h-12 flex-1">
+                      Supprimer
+                    </Button>
+                  }
+                  title="Supprimer ce plan ?"
+                  description={`« ${v.clip.title} » sera effacé définitivement, et retiré de ton montage s'il s'y trouve.`}
+                  confirmLabel="Supprimer le plan"
+                  onConfirm={v.removeClip}
+                />
               </div>
             </div>
           </>

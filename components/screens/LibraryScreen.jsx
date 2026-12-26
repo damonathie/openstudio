@@ -1,4 +1,5 @@
 import ChoiceGroup from '@/components/ChoiceGroup';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -202,6 +203,20 @@ export default function LibraryScreen({ v }) {
           ))}
         </div>
       ) : null}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-4">
+        <span className="text-muted-foreground">Ton travail est gardé dans ce navigateur.</span>
+        <ConfirmDialog
+          trigger={
+            <Button variant="outline" size="touch">
+              Repartir de la démo
+            </Button>
+          }
+          title="Repartir de la démo ?"
+          description="Tes plans, images, sons, vidéos importées et ton montage seront effacés définitivement, puis remplacés par les exemples de départ."
+          confirmLabel="Tout effacer"
+          onConfirm={v.resetDemo}
+        />
+      </div>
     </main>
   );
 }

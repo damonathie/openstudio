@@ -2,12 +2,33 @@
 
 import { Component } from 'react';
 import { SRC, CAMS, RATIO, ON, TOOLS, MOODS, moodOf, VOICES, FOLEY, NOTES, LANE, wave, IDEAS, PATHS, screenOf } from '@/lib/data';
+import { loadWork, saveWork } from '@/lib/storage';
 import Header from './Header';
 import StudioScreen from './screens/StudioScreen';
 import ImageScreen from './screens/ImageScreen';
 import AudioScreen from './screens/AudioScreen';
 import HomeScreen from './screens/HomeScreen';
 import LibraryScreen from './screens/LibraryScreen';
+
+// Ce qui est retrouvé au rechargement. Le reste (écran, lecture, messages, tâches en cours) repart de zéro.
+const KEPT =
+  'prompt src custom cam ratio dur exportRatio source keep refId cast quality sound change mood end startText view ' +
+  'imgType imgPrompt imgRefs imgRatio imgCount imgSel imgBoard images ' +
+  'script voice rate lang lip foleyKind preset audioClip sounds tape clipId track clips';
+const KEYS = KEPT.split(' ');
+const pickKept = (s) => Object.fromEntries(KEYS.map((k) => [k, s[k]]));
+
+// « Aujourd'hui », « Hier » ou la date. Les plans de démonstration, sans date réelle, gardent leur texte.
+function madeOn(c) {
+  if (!c.at) return c.created;
+  const day = (t) => new Date(t).toDateString(),
+    now = new Date(),
+    at = new Date(c.at);
+  if (day(at) === day(now)) return "Aujourd'hui";
+  if (day(at) === day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Hier';
+  const year = at.getFullYear() === now.getFullYear() ? undefined : 'numeric';
+  return at.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year });
+}
 
 // État et actions d'OpenStudio. renderVals() prépare tout ce que les écrans affichent.
 export default class Studio extends Component {
@@ -163,6 +184,7 @@ export default class Studio extends Component {
       }
     ]
   };
+  demo = pickKept(this.state);
   componentDidMount() {
     if (PATHS[this.state.screen] !== this.props.path) this.props.navigate(PATHS[this.state.screen], true);
     try {
@@ -171,9 +193,97 @@ export default class Studio extends Component {
     } catch {
       /* stockage indisponible */
     }
+    this.files = this.files || {};
+    this.urls = this.urls || {};
+    window.addEventListener('beforeunload', this.flush);
+    window.addEventListener('pagehide', this.flush);
+    document.addEventListener('visibilitychange', this.flush);
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.channel = new BroadcastChannel('openstudio');
+      this.channel.onmessage = () => this.restore();
+    }
+    this.restore();
+  }
+  // Reprend le travail enregistré, à l'ouverture ou quand un autre onglet vient de le modifier.
+  async restore() {
+    try {
+      const { data, videos } = await loadWork();
+      const kept = {};
+      if (data) {
+        KEYS.filter((k) => data[k] !== undefined).forEach((k) => (kept[k] = data[k]));
+        this.files = { ...this.files, ...videos };
+        kept.clips = (kept.clips || this.state.clips).map((c) => {
+          if (!c.videoKey || !videos[c.videoKey]) return c;
+          this.urls[c.videoKey] = this.urls[c.videoKey] || URL.createObjectURL(videos[c.videoKey]);
+          return { ...c, video: this.urls[c.videoKey] };
+        });
+      }
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+      this.saved = { ...pickKept(this.state), ...kept };
+      this.setState(kept);
+    } catch {
+      /* stockage indisponible : l'application fonctionne sans enregistrer */
+    }
+  }
+  // Page fermée ou mise en arrière-plan : on n'attend pas la fin du délai.
+  flush = (e) => {
+    if (this.saveTimer && (e.type !== 'visibilitychange' || document.visibilityState === 'hidden')) this.save();
+  };
+  async save() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.savedAt = Date.now();
+    this.saved = pickKept(this.state);
+    const clips = this.saved.clips.map((c) => {
+      const copy = { ...c };
+      delete copy.video;
+      return copy;
+    });
+    const files = {};
+    clips.forEach((c) => {
+      if (c.videoKey && this.files[c.videoKey]) files[c.videoKey] = this.files[c.videoKey];
+    });
+    try {
+      await saveWork({ ...this.saved, clips }, files);
+      this.full = false;
+      if (this.channel) this.channel.postMessage('modifié');
+    } catch (e) {
+      if (this.full) return;
+      this.full = true;
+      this.say(
+        e && e.name === 'QuotaExceededError'
+          ? "Le navigateur n'a plus de place : tes derniers ajouts ne seront pas gardés"
+          : "L'enregistrement a échoué : garde cette page ouverte"
+      );
+    }
+  }
+  // Efface le travail et remet les exemples de départ. Les tâches en cours sont abandonnées ; le thème est gardé.
+  resetDemo() {
+    this.stopSound();
+    clearInterval(this.timer);
+    clearInterval(this.imgTimer);
+    clearTimeout(this.audioTimer);
+    this.timer = this.imgTimer = null;
+    Object.values(this.urls).forEach((u) => URL.revokeObjectURL(u));
+    if (this.state.refUrl) URL.revokeObjectURL(this.state.refUrl);
+    this.files = {};
+    this.urls = {};
+    this.setState({
+      ...this.demo,
+      ...{ job: null, progress: 0, imgPct: 100, audioBusy: false, playing: false, playId: null, refUrl: '', picking: null },
+      ...{ tool: null, toolValue: null, sel: 0, tapeSel: null, filter: 'Tous', soundFilter: 'Tous', theme: 'Tous' },
+      ...{ err: false, imgErr: false, audioErr: false }
+    });
+    this.say('Les exemples de départ sont de retour');
   }
   // L'adresse et l'écran affiché restent synchronisés dans les deux sens.
   componentDidUpdate(prevProps, prevState) {
+    if (this.saved && KEYS.some((k) => this.state[k] !== this.saved[k])) {
+      // Une action isolée est enregistrée aussitôt ; des changements rapprochés (la frappe) sont regroupés.
+      if (Date.now() - (this.savedAt || 0) > 400) this.save();
+      else if (!this.saveTimer) this.saveTimer = setTimeout(() => this.save(), 400);
+    }
     const { path, navigate } = this.props;
     if (prevProps.path !== path) {
       const asked = screenOf(path),
@@ -185,6 +295,12 @@ export default class Studio extends Component {
     }
   }
   componentWillUnmount() {
+    if (this.saveTimer) this.save();
+    window.removeEventListener('beforeunload', this.flush);
+    window.removeEventListener('pagehide', this.flush);
+    document.removeEventListener('visibilitychange', this.flush);
+    if (this.channel) this.channel.close();
+    this.channel = null;
     this.stopSound();
     clearInterval(this.imgTimer);
     clearTimeout(this.audioTimer);
@@ -337,17 +453,21 @@ export default class Studio extends Component {
         const q = v.videoWidth / v.videoHeight,
           dur = isFinite(v.duration) ? Math.max(1, Math.round(v.duration)) : 5,
           id = Math.max(0, ...this.state.clips.map((x) => x.id)) + 1;
+        const videoKey = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+        this.files[videoKey] = f;
+        this.urls[videoKey] = url;
         const clip = {
           id,
           title: f.name.replace(/\.[^.]+$/, '').slice(0, 40),
           prompt: 'Vidéo importée depuis ton appareil.',
           src: c.toDataURL('image/jpeg', 0.8),
           video: url,
+          videoKey,
           cam: 'fixe',
           ratio: q > 1.2 ? '16:9' : q < 0.8 ? '9:16' : '1:1',
           dur,
           quality: v.videoHeight + 'p',
-          created: "Aujourd'hui"
+          at: Date.now()
         };
         v.onerror = null;
         this.setState({ clips: [clip].concat(this.state.clips) });
@@ -441,7 +561,7 @@ export default class Studio extends Component {
       const s = this.state,
         id = Math.max(0, ...s.clips.map((c) => c.id)) + 1,
         waiting = s.screen === 'generating';
-      this.setState({ progress: 100, clips: [{ ...job, id }].concat(s.clips) });
+      this.setState({ progress: 100, clips: [{ ...job, id, at: Date.now() }].concat(s.clips) });
       if (waiting) this.open(id);
       else this.say('Ton plan est prêt dans « Mes plans »');
     }, 110);
@@ -509,6 +629,7 @@ export default class Studio extends Component {
     else if (!samples.some((x) => x.src === s.src)) samples[2] = { src: s.src, alt: 'Image du plan' };
     const library = s.clips.filter((c) => s.filter === 'Tous' || (s.filter === 'Favoris' && c.fav) || c.ratio === s.filter);
     const picking = isCreate && !!s.picking;
+    const playState = isCreate || s.playing ? 'running' : 'paused';
     const mood = moodOf(isCreate ? s.mood : shown && shown.mood);
     const pending = !!this.timer;
     const mode = s.mode || 'nuit',
@@ -742,16 +863,14 @@ export default class Studio extends Component {
           picking: false,
           playing: false
         }),
-      recents: s.clips
-        .slice(0, 3)
-        .map((c) => ({
-          src: c.src,
-          title: c.title,
-          created: c.created,
-          dur: c.dur,
-          filter: moodOf(c.mood)[3],
-          open: () => this.open(c.id)
-        })),
+      recents: s.clips.slice(0, 3).map((c) => ({
+        src: c.src,
+        title: c.title,
+        created: madeOn(c),
+        dur: c.dur,
+        filter: moodOf(c.mood)[3],
+        open: () => this.open(c.id)
+      })),
       pending,
       pendingSrc: job.src,
       follow: () => this.go('generating'),
@@ -818,12 +937,12 @@ export default class Studio extends Component {
       stageAlt: shown ? shown.title : '',
       frameRatio: RATIO[isMontage ? s.exportRatio : shown ? shown.ratio : '16:9'],
       dim: isGenerating ? 'grayscale(1) brightness(.45)' : mood[3],
+      // L'état lecture ou pause fait partie de la propriété animation : la séparer provoque un conflit de styles dans React.
       stageAnim:
         isGenerating || !shown
           ? 'none'
-          : 'os-' + shown.cam + ' ' + dur + 's ' + (isCreate ? 'ease-in-out infinite alternate' : 'linear infinite'),
-      barAnim: 'os-bar ' + dur + 's linear infinite',
-      playState: isCreate || s.playing ? 'running' : 'paused',
+          : `os-${shown.cam} ${dur}s ${isCreate ? 'ease-in-out infinite alternate' : 'linear infinite'} ${playState}`,
+      barAnim: `os-bar ${dur}s linear infinite ${playState}`,
       stageDur: dur + ' s',
       playLabel: s.playing ? 'Mettre en pause' : 'Lire',
       playIcon: s.playing ? 'M4 2h4v16H4zM12 2h4v16h-4z' : 'M5 2l13 8-13 8z',
@@ -906,7 +1025,7 @@ export default class Studio extends Component {
       generate: () => {
         const text = (source === 'video' ? s.change : s.prompt).trim();
         if (!text && !(source === 'video' && s.cast.length)) return this.setState({ err: true });
-        const base = { ratio: s.ratio, dur: s.dur, quality: s.quality, sound: s.sound, mood: s.mood, created: "Aujourd'hui" };
+        const base = { ratio: s.ratio, dur: s.dur, quality: s.quality, sound: s.sound, mood: s.mood };
         if (source === 'image')
           return this.run({
             ...base,
@@ -927,7 +1046,13 @@ export default class Studio extends Component {
           cam: ref ? ref.cam : 'fixe'
         });
       },
-      clip: { ...clip, camLabel: camLabel(clip.cam), quality: clip.quality || '1080p', moodLabel: moodOf(clip.mood)[1] },
+      clip: {
+        ...clip,
+        created: madeOn(clip),
+        camLabel: camLabel(clip.cam),
+        quality: clip.quality || '1080p',
+        moodLabel: moodOf(clip.mood)[1]
+      },
       tools: TOOLS.map((t) => ({
         label: t.label,
         text: t.text,
@@ -951,7 +1076,6 @@ export default class Studio extends Component {
         const copy = { ...clip };
         delete copy.id;
         delete copy.fav;
-        copy.created = "Aujourd'hui";
         if (tool.key === 'retouch' && !s.change.trim()) return this.setState({ err: true });
         if (tool.key === 'retouch') copy.prompt = s.change.trim();
         if (tool.key === 'extend') copy.dur = clip.dur + toolValue;
@@ -1061,7 +1185,7 @@ export default class Studio extends Component {
         src: c.src,
         title: c.title,
         prompt: c.prompt,
-        created: c.created,
+        created: madeOn(c),
         openLabel: 'Ouvrir ' + c.title,
         filter: moodOf(c.mood)[3],
         frame: RATIO[c.ratio],
@@ -1070,6 +1194,7 @@ export default class Studio extends Component {
         add: () => this.add(c.id)
       })),
       noClips: !library.length,
+      resetDemo: () => this.resetDemo(),
       toast: s.toast
     };
   }
