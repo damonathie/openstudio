@@ -17,7 +17,7 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/30",
         ink: "bg-foreground text-card hover:bg-foreground/85",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-foreground underline underline-offset-3 hover:decoration-2",
       },
       size: {
         default:
@@ -33,6 +33,7 @@ const buttonVariants = cva(
         "icon-lg": "size-9",
         // Tailles d'OpenStudio, confortables au doigt.
         touch: "h-11 gap-2 px-3.5 text-[1em] font-semibold",
+        cta: "min-h-13 gap-2 px-5 text-[17px] font-semibold",
         hero: "h-15 gap-2 px-4 text-lg font-semibold",
         "icon-round": "size-12 rounded-full",
       },

@@ -1,3 +1,7 @@
+import ChoiceGroup from '@/components/ChoiceGroup';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
 // Mes plans, en grille ou en liste.
 export default function LibraryScreen({ v }) {
   return (
@@ -6,17 +10,10 @@ export default function LibraryScreen({ v }) {
         <h1 style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '38px', lineHeight: '1.1' }}>Mes plans</h1>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
           <label
-            style={{
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              borderRadius: '8px',
-              minHeight: '52px',
-              padding: '0 18px',
-              fontWeight: '600',
-              background: '#F2B01E',
-              color: '#0F2A33'
-            }}
+            className={cn(
+              buttonVariants({ size: 'cta' }),
+              'relative px-4 text-[1em] focus-within:outline-3 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-ring'
+            )}
           >
             Importer une vidéo
             <input
@@ -27,60 +24,26 @@ export default function LibraryScreen({ v }) {
               style={{ position: 'absolute', inset: '0', width: '100%', height: '100%', opacity: '0', cursor: 'pointer' }}
             />
           </label>
-          <div
-            role="group"
+          <ChoiceGroup
+            options={v.views}
+            className="w-fit bg-(--panel) [--seg:var(--bg)]"
+            itemClassName="flex-none px-4"
             aria-label="Affichage"
-            style={{ display: 'flex', background: 'var(--panel)', borderRadius: '8px', padding: '4px' }}
-          >
-            {v.views.map((f, fIndex) => (
-              <button
-                key={fIndex}
-                type="button"
-                onClick={f.pick}
-                aria-pressed={f.on}
-                style={{ border: '0', borderRadius: '6px', minHeight: '44px', padding: '0 16px', fontWeight: '600', background: f.bg }}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <div
-            role="group"
+          />
+          <ChoiceGroup
+            options={v.filters}
+            className="w-fit bg-(--panel) [--seg:var(--bg)]"
+            itemClassName="flex-none px-4"
             aria-label="Filtrer par format"
-            style={{ display: 'flex', background: 'var(--panel)', borderRadius: '8px', padding: '4px' }}
-          >
-            {v.filters.map((f, fIndex) => (
-              <button
-                key={fIndex}
-                type="button"
-                onClick={f.pick}
-                aria-pressed={f.on}
-                style={{ border: '0', borderRadius: '6px', minHeight: '44px', padding: '0 16px', fontWeight: '600', background: f.bg }}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          />
         </div>
       </div>
       {v.noClips ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '16px', padding: '48px 0' }}>
           <p style={{ margin: '0', fontSize: '20px' }}>Aucun plan ne correspond à ce filtre.</p>
-          <button
-            type="button"
-            onClick={v.goCreate}
-            style={{
-              border: '0',
-              borderRadius: '8px',
-              minHeight: '52px',
-              padding: '0 24px',
-              fontWeight: '600',
-              background: '#F2B01E',
-              color: '#0F2A33'
-            }}
-          >
+          <Button size="cta" onClick={v.goCreate}>
             Créer un plan
-          </button>
+          </Button>
         </div>
       ) : null}
       {v.isGrid ? (
@@ -120,21 +83,9 @@ export default function LibraryScreen({ v }) {
                     {' terminé'}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={v.follow}
-                  style={{
-                    flex: 'none',
-                    border: '0',
-                    borderRadius: '8px',
-                    minHeight: '44px',
-                    padding: '0 14px',
-                    fontWeight: '600',
-                    background: 'var(--panel)'
-                  }}
-                >
+                <Button variant="outline" size="touch" onClick={v.follow}>
                   Suivre
-                </button>
+                </Button>
               </div>
             </article>
           ) : null}
@@ -166,21 +117,9 @@ export default function LibraryScreen({ v }) {
                   <h2 style={{ margin: '0', fontSize: '17px', fontWeight: '600' }}>{l.title}</h2>
                   <span style={{ color: 'var(--muted)' }}>{l.meta}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={l.add}
-                  style={{
-                    flex: 'none',
-                    border: '0',
-                    borderRadius: '8px',
-                    minHeight: '44px',
-                    padding: '0 14px',
-                    fontWeight: '600',
-                    background: 'var(--panel)'
-                  }}
-                >
+                <Button variant="outline" size="touch" onClick={l.add}>
                   Ajouter au montage
-                </button>
+                </Button>
               </div>
             </article>
           ))}
@@ -207,20 +146,9 @@ export default function LibraryScreen({ v }) {
                 {v.pct}
                 {' terminé'}
               </strong>
-              <button
-                type="button"
-                onClick={v.follow}
-                style={{
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '44px',
-                  padding: '0 14px',
-                  fontWeight: '600',
-                  background: 'var(--bg)'
-                }}
-              >
+              <Button variant="secondary" size="touch" onClick={v.follow}>
                 Suivre
-              </button>
+              </Button>
             </div>
           ) : null}
           {v.library.map((l, lIndex) => (
@@ -267,22 +195,9 @@ export default function LibraryScreen({ v }) {
                   {l.created}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={l.add}
-                style={{
-                  flex: 'none',
-                  margin: '0 0 8px 4px',
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '44px',
-                  padding: '0 14px',
-                  fontWeight: '600',
-                  background: 'var(--bg)'
-                }}
-              >
+              <Button variant="secondary" size="touch" className="mb-2 ml-1" onClick={l.add}>
                 Ajouter au montage
-              </button>
+              </Button>
             </article>
           ))}
         </div>

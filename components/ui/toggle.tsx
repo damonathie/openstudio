@@ -13,6 +13,8 @@ const toggleVariants = cva(
         outline: "border-input hover:bg-muted border bg-transparent",
         segmented: "aria-pressed:bg-(--seg)",
         tile: "hover:bg-muted aria-pressed:bg-(--pick) bg-(--bg)",
+        accent:
+          "hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground bg-(--panel)",
       },
       size: {
         default:

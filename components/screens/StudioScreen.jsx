@@ -1,3 +1,7 @@
+import ChoiceGroup from '@/components/ChoiceGroup';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+
 // Vidéo, génération, fiche du plan et montage : même scène, réglages différents.
 export default function StudioScreen({ v }) {
   return (
@@ -14,24 +18,11 @@ export default function StudioScreen({ v }) {
               </h2>
               <span>Chaque vignette montre ton image avec sa lumière et ses couleurs.</span>
             </div>
-            <button
-              type="button"
-              onClick={v.closePicker}
-              style={{
-                border: '0',
-                borderRadius: '8px',
-                minHeight: '52px',
-                padding: '0 22px',
-                fontWeight: '600',
-                fontSize: '17px',
-                background: '#F2B01E',
-                color: '#0F2A33'
-              }}
-            >
+            <Button size="cta" onClick={v.closePicker}>
               {'Garder « '}
               {v.moodLabel}
               {' »'}
-            </button>
+            </Button>
           </div>
           <div
             role="group"
@@ -205,35 +196,19 @@ export default function StudioScreen({ v }) {
               <h2 id="keep" style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '19px', fontWeight: '700' }}>
                 Que garder de la vidéo ?
               </h2>
-              <div
-                role="group"
+              <ChoiceGroup
+                options={v.keeps}
+                variant="accent"
                 aria-labelledby="keep"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}
-              >
-                {v.keeps.map((k, kIndex) => (
-                  <button
-                    key={kIndex}
-                    type="button"
-                    onClick={k.pick}
-                    aria-pressed={k.on}
-                    style={{
-                      border: '0',
-                      borderRadius: '6px',
-                      padding: '16px',
-                      minHeight: '92px',
-                      textAlign: 'left',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '4px',
-                      background: k.bg,
-                      color: k.fg
-                    }}
-                  >
-                    <strong style={{ fontWeight: '600', fontSize: '17px' }}>{k.label}</strong>
-                    <span>{k.text}</span>
-                  </button>
-                ))}
-              </div>
+                className="grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-2.5"
+                itemClassName="min-h-23 flex-col items-start p-4"
+                renderItem={(k) => (
+                  <>
+                    <strong className="text-[17px] font-semibold">{k.label}</strong>
+                    <span className="font-normal">{k.text}</span>
+                  </>
+                )}
+              />
             </div>
           ) : null}
           {v.fromImage ? (
@@ -241,35 +216,15 @@ export default function StudioScreen({ v }) {
               <h2 id="cam" style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '19px', fontWeight: '700' }}>
                 Mouvement de caméra
               </h2>
-              <div
-                role="group"
+              <ChoiceGroup
+                options={v.cams}
+                variant="accent"
                 aria-labelledby="cam"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))', gap: '10px' }}
-              >
-                {v.cams.map((c, cIndex) => (
-                  <button
-                    key={cIndex}
-                    type="button"
-                    onClick={c.pick}
-                    aria-pressed={c.on}
-                    style={{
-                      border: '0',
-                      borderRadius: '6px',
-                      padding: '10px 12px',
-                      minHeight: '92px',
-                      textAlign: 'left',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      background: c.bg,
-                      color: c.fg,
-                      fontWeight: '600'
-                    }}
-                  >
+                className="grid-cols-[repeat(auto-fit,minmax(132px,1fr))] gap-2.5"
+                itemClassName="min-h-23 flex-col items-start justify-between gap-2 px-3"
+                renderItem={(c) => (
+                  <>
                     <svg
-                      width="44"
-                      height="34"
                       viewBox="0 0 44 34"
                       fill="none"
                       stroke="currentColor"
@@ -277,13 +232,14 @@ export default function StudioScreen({ v }) {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       aria-hidden="true"
+                      style={{ width: '44px', height: '34px' }}
                     >
                       <path d={c.icon} />
                     </svg>
                     <span>{c.label}</span>
-                  </button>
-                ))}
-              </div>
+                  </>
+                )}
+              />
             </div>
           ) : null}
           {v.isGenerating ? (
@@ -297,44 +253,18 @@ export default function StudioScreen({ v }) {
                 {v.pct}
                 {' terminé. Tu peux ouvrir « Mes plans » en attendant.'}
               </div>
-              <button
-                type="button"
-                onClick={v.cancel}
-                style={{
-                  border: '2px solid var(--ink)',
-                  background: 'transparent',
-                  borderRadius: '8px',
-                  minHeight: '48px',
-                  padding: '0 20px',
-                  fontWeight: '600'
-                }}
-              >
+              <Button variant="outline" size="touch" className="px-5" onClick={v.cancel}>
                 Annuler
-              </button>
+              </Button>
             </div>
           ) : null}
           {v.canPlay ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <button
-                type="button"
-                onClick={v.togglePlay}
-                aria-label={v.playLabel}
-                style={{
-                  flex: 'none',
-                  width: '52px',
-                  height: '52px',
-                  border: '0',
-                  borderRadius: '50%',
-                  background: 'var(--ink)',
-                  color: 'var(--panel)',
-                  display: 'grid',
-                  placeItems: 'center'
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <Button variant="ink" size="icon-round" className="size-13" onClick={v.togglePlay} aria-label={v.playLabel}>
+                <svg className="size-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                   <path d={v.playIcon} />
                 </svg>
-              </button>
+              </Button>
               <div style={{ flex: '1', height: '8px', borderRadius: '4px', background: 'var(--line)', overflow: 'hidden' }}>
                 <div
                   style={{
@@ -355,35 +285,13 @@ export default function StudioScreen({ v }) {
               <h2 id="tools" style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '19px', fontWeight: '700' }}>
                 Transformer ce plan
               </h2>
-              <div
-                role="group"
+              <ChoiceGroup
+                options={v.tools}
+                variant="tile"
                 aria-labelledby="tools"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(124px, 1fr))', gap: '10px' }}
-              >
-                {v.tools.map((o, oIndex) => (
-                  <button
-                    key={oIndex}
-                    type="button"
-                    onClick={o.pick}
-                    aria-pressed={o.on}
-                    style={{
-                      border: '0',
-                      borderRadius: '6px',
-                      padding: '12px 14px',
-                      minHeight: '84px',
-                      textAlign: 'left',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'center',
-                      gap: '2px',
-                      background: o.bg
-                    }}
-                  >
-                    <strong style={{ fontWeight: '600', fontSize: '16px' }}>{o.label}</strong>
-                    <span style={{ fontSize: '14px' }}>{o.text}</span>
-                  </button>
-                ))}
-              </div>
+                className="grid-cols-[repeat(auto-fit,minmax(124px,1fr))] gap-2.5"
+                itemClassName="min-h-21 flex-col items-start justify-center gap-0.5 bg-(--panel)"
+              />
             </div>
           ) : null}
           {v.isMontage ? (
@@ -433,48 +341,15 @@ export default function StudioScreen({ v }) {
                 </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={v.moveLeft}
-                  style={{
-                    border: '0',
-                    background: 'var(--panel)',
-                    borderRadius: '8px',
-                    minHeight: '44px',
-                    padding: '0 16px',
-                    fontWeight: '600'
-                  }}
-                >
+                <Button variant="outline" size="touch" onClick={v.moveLeft}>
                   Placer avant
-                </button>
-                <button
-                  type="button"
-                  onClick={v.moveRight}
-                  style={{
-                    border: '0',
-                    background: 'var(--panel)',
-                    borderRadius: '8px',
-                    minHeight: '44px',
-                    padding: '0 16px',
-                    fontWeight: '600'
-                  }}
-                >
+                </Button>
+                <Button variant="outline" size="touch" onClick={v.moveRight}>
                   Placer après
-                </button>
-                <button
-                  type="button"
-                  onClick={v.removeTrack}
-                  style={{
-                    border: '0',
-                    background: 'var(--panel)',
-                    borderRadius: '8px',
-                    minHeight: '44px',
-                    padding: '0 16px',
-                    fontWeight: '600'
-                  }}
-                >
+                </Button>
+                <Button variant="outline" size="touch" onClick={v.removeTrack}>
                   Retirer du montage
-                </button>
+                </Button>
               </div>
             </div>
           ) : null}
@@ -497,23 +372,7 @@ export default function StudioScreen({ v }) {
         {v.isForm ? (
           <>
             <h1 style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '30px', lineHeight: '1.1' }}>Nouveau plan</h1>
-            <div
-              role="group"
-              aria-label="Point de départ"
-              style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-            >
-              {v.sources.map((q, qIndex) => (
-                <button
-                  key={qIndex}
-                  type="button"
-                  onClick={q.pick}
-                  aria-pressed={q.on}
-                  style={{ flex: '1', border: '0', borderRadius: '6px', minHeight: '44px', fontWeight: '600', background: q.bg }}
-                >
-                  {q.label}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup options={v.sources} aria-label="Point de départ" />
             {v.fromImage ? (
               <>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -521,20 +380,9 @@ export default function StudioScreen({ v }) {
                     <span id="img" style={{ fontWeight: '600' }}>
                       Image de départ
                     </span>
-                    <button
-                      type="button"
-                      onClick={v.goImage}
-                      style={{
-                        border: '0',
-                        background: 'none',
-                        padding: '6px 0',
-                        fontWeight: '600',
-                        textDecoration: 'underline',
-                        textUnderlineOffset: '3px'
-                      }}
-                    >
+                    <Button variant="link" size="touch" className="-my-1 px-0" onClick={v.goImage}>
                       Créer une image
-                    </button>
+                    </Button>
                   </div>
                   <div
                     role="group"
@@ -627,20 +475,9 @@ export default function StudioScreen({ v }) {
                     <span style={{ fontSize: '14px', color: 'var(--muted)' }}>Facultative : le plan se termine dessus.</span>
                   </div>
                   {v.endSrc ? (
-                    <button
-                      type="button"
-                      onClick={v.removeEnd}
-                      style={{
-                        border: '0',
-                        borderRadius: '8px',
-                        minHeight: '44px',
-                        padding: '0 12px',
-                        fontWeight: '600',
-                        background: 'var(--bg)'
-                      }}
-                    >
+                    <Button variant="secondary" size="touch" onClick={v.removeEnd}>
                       Retirer
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               </>
@@ -773,25 +610,18 @@ export default function StudioScreen({ v }) {
               <label htmlFor="os-prompt" style={{ fontWeight: '600' }}>
                 {v.promptLabel}
               </label>
-              <textarea
+              <Textarea
                 id="os-prompt"
                 rows={4}
                 value={v.prompt}
                 onChange={v.setPrompt}
+                aria-invalid={v.err}
+                aria-describedby={v.err ? 'os-prompt-err' : undefined}
                 placeholder={v.promptHint}
-                style={{
-                  boxSizing: 'border-box',
-                  width: '100%',
-                  resize: 'vertical',
-                  border: `2px solid ${v.promptBorder}`,
-                  borderRadius: '8px',
-                  padding: '12px',
-                  background: 'var(--field)',
-                  lineHeight: '1.45'
-                }}
+                className="min-h-28 resize-y p-3 md:text-base"
               />
               {v.err ? (
-                <span role="alert" style={{ color: 'var(--danger)', fontWeight: '600' }}>
+                <span id="os-prompt-err" role="alert" style={{ color: 'var(--danger)', fontWeight: '600' }}>
                   {v.errText}
                 </span>
               ) : null}
@@ -828,139 +658,30 @@ export default function StudioScreen({ v }) {
                 <span id="fmt" style={{ fontWeight: '600' }}>
                   Format
                 </span>
-                <div
-                  role="group"
-                  aria-labelledby="fmt"
-                  style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-                >
-                  {v.ratios.map((r, rIndex) => (
-                    <button
-                      key={rIndex}
-                      type="button"
-                      onClick={r.pick}
-                      aria-pressed={r.on}
-                      style={{
-                        flex: '1',
-                        border: '0',
-                        borderRadius: '6px',
-                        minHeight: '44px',
-                        padding: '0 6px',
-                        fontWeight: '600',
-                        background: r.bg
-                      }}
-                    >
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
+                <ChoiceGroup options={v.ratios} aria-labelledby="fmt" />
               </div>
               <div style={{ flex: '2 1 120px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <span id="dur" style={{ fontWeight: '600' }}>
                   Durée
                 </span>
-                <div
-                  role="group"
-                  aria-labelledby="dur"
-                  style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-                >
-                  {v.durs.map((d, dIndex) => (
-                    <button
-                      key={dIndex}
-                      type="button"
-                      onClick={d.pick}
-                      aria-pressed={d.on}
-                      style={{
-                        flex: '1',
-                        border: '0',
-                        borderRadius: '6px',
-                        minHeight: '44px',
-                        padding: '0 6px',
-                        fontWeight: '600',
-                        background: d.bg
-                      }}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
+                <ChoiceGroup options={v.durs} aria-labelledby="dur" />
               </div>
               <div style={{ flex: '3 1 170px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <span id="qual" style={{ fontWeight: '600' }}>
                   Qualité
                 </span>
-                <div
-                  role="group"
-                  aria-labelledby="qual"
-                  style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-                >
-                  {v.qualities.map((q, qIndex) => (
-                    <button
-                      key={qIndex}
-                      type="button"
-                      onClick={q.pick}
-                      aria-pressed={q.on}
-                      style={{
-                        flex: '1',
-                        border: '0',
-                        borderRadius: '6px',
-                        minHeight: '44px',
-                        padding: '0 6px',
-                        fontWeight: '600',
-                        background: q.bg
-                      }}
-                    >
-                      {q.label}
-                    </button>
-                  ))}
-                </div>
+                <ChoiceGroup options={v.qualities} aria-labelledby="qual" />
               </div>
               <div style={{ flex: '2 1 120px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <span id="son" style={{ fontWeight: '600' }}>
                   Son
                 </span>
-                <div
-                  role="group"
-                  aria-labelledby="son"
-                  style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-                >
-                  {v.sounds.map((q, qIndex) => (
-                    <button
-                      key={qIndex}
-                      type="button"
-                      onClick={q.pick}
-                      aria-pressed={q.on}
-                      style={{
-                        flex: '1',
-                        border: '0',
-                        borderRadius: '6px',
-                        minHeight: '44px',
-                        padding: '0 6px',
-                        fontWeight: '600',
-                        background: q.bg
-                      }}
-                    >
-                      {q.label}
-                    </button>
-                  ))}
-                </div>
+                <ChoiceGroup options={v.sounds} aria-labelledby="son" />
               </div>
             </div>
-            <button
-              type="button"
-              onClick={v.generate}
-              style={{
-                marginTop: 'auto',
-                border: '0',
-                borderRadius: '8px',
-                minHeight: '60px',
-                fontWeight: '600',
-                fontSize: '18px',
-                background: '#F2B01E',
-                color: '#0F2A33'
-              }}
-            >
+            <Button size="hero" className="mt-auto" onClick={v.generate}>
               Générer le plan
-            </button>
+            </Button>
           </>
         ) : null}
         {v.isGenerating ? (
@@ -999,83 +720,40 @@ export default function StudioScreen({ v }) {
                 <label htmlFor="os-change" style={{ fontWeight: '600' }}>
                   Que veux-tu changer ?
                 </label>
-                <textarea
+                <Textarea
                   id="os-change"
                   rows={5}
                   value={v.change}
                   onChange={v.setChange}
+                  aria-invalid={v.err}
+                  aria-describedby={v.err ? 'os-change-err' : undefined}
                   placeholder="Exemple : passe la scène de nuit, avec des lanternes sur la pirogue."
-                  style={{
-                    boxSizing: 'border-box',
-                    width: '100%',
-                    resize: 'vertical',
-                    border: `2px solid ${v.promptBorder}`,
-                    borderRadius: '8px',
-                    padding: '12px',
-                    background: 'var(--field)',
-                    lineHeight: '1.45'
-                  }}
+                  className="min-h-34 resize-y p-3 md:text-base"
                 />
                 {v.err ? (
-                  <span role="alert" style={{ color: 'var(--danger)', fontWeight: '600' }}>
+                  <span id="os-change-err" role="alert" style={{ color: 'var(--danger)', fontWeight: '600' }}>
                     Décris le changement à faire.
                   </span>
                 ) : null}
               </div>
             ) : null}
             {v.tool.has_options ? (
-              <div role="group" aria-label={v.tool.label} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {v.toolOptions.map((x, xIndex) => (
-                  <button
-                    key={xIndex}
-                    type="button"
-                    onClick={x.pick}
-                    aria-pressed={x.on}
-                    style={{
-                      border: '0',
-                      borderRadius: '8px',
-                      minHeight: '52px',
-                      padding: '0 16px',
-                      textAlign: 'left',
-                      fontWeight: '600',
-                      background: x.bg
-                    }}
-                  >
-                    {x.label}
-                  </button>
-                ))}
-              </div>
+              <ChoiceGroup
+                options={v.toolOptions}
+                variant="tile"
+                className="grid-cols-1"
+                itemClassName="min-h-13 px-4"
+                aria-label={v.tool.label}
+              />
             ) : null}
             <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <span>{"Ton plan d'origine est conservé."}</span>
-              <button
-                type="button"
-                onClick={v.runTool}
-                style={{
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '60px',
-                  fontWeight: '600',
-                  fontSize: '18px',
-                  background: '#F2B01E',
-                  color: '#0F2A33'
-                }}
-              >
+              <Button size="hero" onClick={v.runTool}>
                 Créer la nouvelle version
-              </button>
-              <button
-                type="button"
-                onClick={v.closeTool}
-                style={{
-                  border: '2px solid var(--ink)',
-                  borderRadius: '8px',
-                  minHeight: '52px',
-                  fontWeight: '600',
-                  background: 'transparent'
-                }}
-              >
+              </Button>
+              <Button variant="outline" size="touch" className="h-13" onClick={v.closeTool}>
                 Revenir au plan
-              </button>
+              </Button>
             </div>
           </>
         ) : null}
@@ -1084,35 +762,12 @@ export default function StudioScreen({ v }) {
             <h1 style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '30px', lineHeight: '1.1' }}>{v.clip.title}</h1>
             <p style={{ margin: '0', fontSize: '16px' }}>{v.clip.prompt}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={v.copyPrompt}
-                style={{
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '44px',
-                  padding: '0 14px',
-                  fontWeight: '600',
-                  background: 'var(--bg)'
-                }}
-              >
+              <Button variant="secondary" size="touch" onClick={v.copyPrompt}>
                 Copier le texte
-              </button>
-              <button
-                type="button"
-                onClick={v.toggleFav}
-                aria-pressed={v.isFav}
-                style={{
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '44px',
-                  padding: '0 14px',
-                  fontWeight: '600',
-                  background: 'var(--bg)'
-                }}
-              >
+              </Button>
+              <Button variant="secondary" size="touch" onClick={v.toggleFav} aria-pressed={v.isFav}>
                 {v.favLabel}
-              </button>
+              </Button>
             </div>
             <dl
               style={{
@@ -1138,57 +793,19 @@ export default function StudioScreen({ v }) {
               <dd style={{ margin: '0', fontWeight: '600' }}>{v.clip.created}</dd>
             </dl>
             <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={v.addToMontage}
-                style={{
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '60px',
-                  fontWeight: '600',
-                  fontSize: '18px',
-                  background: '#F2B01E',
-                  color: '#0F2A33'
-                }}
-              >
+              <Button size="hero" onClick={v.addToMontage}>
                 Ajouter au montage
-              </button>
-              <button
-                type="button"
-                onClick={v.edit}
-                style={{
-                  border: '2px solid var(--ink)',
-                  borderRadius: '8px',
-                  minHeight: '52px',
-                  fontWeight: '600',
-                  background: 'transparent'
-                }}
-              >
+              </Button>
+              <Button variant="outline" size="touch" className="h-13" onClick={v.edit}>
                 Modifier et régénérer
-              </button>
+              </Button>
               <div style={{ display: 'flex', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={v.download}
-                  style={{ flex: '1', border: '0', borderRadius: '8px', minHeight: '48px', fontWeight: '600', background: 'var(--bg)' }}
-                >
+                <Button variant="secondary" size="touch" className="h-12 flex-1" onClick={v.download}>
                   Télécharger
-                </button>
-                <button
-                  type="button"
-                  onClick={v.removeClip}
-                  style={{
-                    flex: '1',
-                    border: '0',
-                    borderRadius: '8px',
-                    minHeight: '48px',
-                    fontWeight: '600',
-                    background: 'var(--bg)',
-                    color: 'var(--danger)'
-                  }}
-                >
+                </Button>
+                <Button variant="destructive" size="touch" className="h-12 flex-1" onClick={v.removeClip}>
                   Supprimer
-                </button>
+                </Button>
               </div>
             </div>
           </>
@@ -1201,73 +818,30 @@ export default function StudioScreen({ v }) {
               <span id="exp" style={{ fontWeight: '600' }}>
                 Format de la vidéo
               </span>
-              <div role="group" aria-labelledby="exp" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {v.exports.map((x, xIndex) => (
-                  <button
-                    key={xIndex}
-                    type="button"
-                    onClick={x.pick}
-                    aria-pressed={x.on}
-                    style={{
-                      border: '0',
-                      borderRadius: '8px',
-                      minHeight: '52px',
-                      padding: '0 16px',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      fontWeight: '600',
-                      background: x.bg
-                    }}
-                  >
+              <ChoiceGroup
+                options={v.exports}
+                variant="tile"
+                aria-labelledby="exp"
+                className="grid-cols-1"
+                itemClassName="min-h-13 justify-between px-4"
+                renderItem={(x) => (
+                  <>
                     <span>{x.use}</span>
                     <span>{x.label}</span>
-                  </button>
-                ))}
-              </div>
+                  </>
+                )}
+              />
             </div>
             <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={v.exportVideo}
-                style={{
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '60px',
-                  fontWeight: '600',
-                  fontSize: '18px',
-                  background: '#F2B01E',
-                  color: '#0F2A33'
-                }}
-              >
+              <Button size="hero" onClick={v.exportVideo}>
                 Exporter la vidéo
-              </button>
-              <button
-                type="button"
-                onClick={v.goAudio}
-                style={{
-                  border: '2px solid var(--ink)',
-                  borderRadius: '8px',
-                  minHeight: '52px',
-                  fontWeight: '600',
-                  background: 'transparent'
-                }}
-              >
+              </Button>
+              <Button variant="outline" size="touch" className="h-13" onClick={v.goAudio}>
                 Modifier la bande-son
-              </button>
-              <button
-                type="button"
-                onClick={v.goPlans}
-                style={{
-                  border: '2px solid var(--ink)',
-                  borderRadius: '8px',
-                  minHeight: '52px',
-                  fontWeight: '600',
-                  background: 'transparent'
-                }}
-              >
+              </Button>
+              <Button variant="outline" size="touch" className="h-13" onClick={v.goPlans}>
                 Ajouter un plan
-              </button>
+              </Button>
             </div>
           </>
         ) : null}

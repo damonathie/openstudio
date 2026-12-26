@@ -1,3 +1,7 @@
+import ChoiceGroup from '@/components/ChoiceGroup';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+
 // Accueil : décrire une scène, reprendre un plan, partir d'une idée.
 export default function HomeScreen({ v }) {
   return (
@@ -19,41 +23,17 @@ export default function HomeScreen({ v }) {
             {"Raconte la scène en une phrase. Tu régleras l'image et la caméra juste après."}
           </label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            <textarea
+            <Textarea
               id="os-start"
               rows={2}
               value={v.startText}
               onChange={v.setStart}
               placeholder="Exemple : un enfant lance un cerf-volant sur la plage de Yoff."
-              style={{
-                flex: '1 1 340px',
-                minWidth: '0',
-                boxSizing: 'border-box',
-                resize: 'vertical',
-                border: '2px solid var(--edge)',
-                borderRadius: '8px',
-                padding: '14px',
-                background: 'var(--field)',
-                fontSize: '17px',
-                lineHeight: '1.4'
-              }}
+              className="min-h-19 w-auto min-w-0 flex-[1_1_340px] resize-y p-3.5 text-[17px] md:text-[17px]"
             />
-            <button
-              type="button"
-              onClick={v.goCreateImage}
-              style={{
-                border: '0',
-                borderRadius: '8px',
-                minHeight: '52px',
-                padding: '0 22px',
-                fontWeight: '600',
-                fontSize: '17px',
-                background: '#F2B01E',
-                color: '#0F2A33'
-              }}
-            >
+            <Button size="cta" onClick={v.goCreateImage}>
               Préparer ce plan
-            </button>
+            </Button>
           </div>
         </div>
         <div style={{ flex: '2 1 340px', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -98,23 +78,12 @@ export default function HomeScreen({ v }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
           <h2 style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '28px', lineHeight: '1.1' }}>{"Ou pars d'une idée"}</h2>
-          <div
-            role="group"
+          <ChoiceGroup
+            options={v.themes}
+            className="w-fit flex-wrap bg-(--panel) [--seg:var(--bg)]"
+            itemClassName="flex-none px-4"
             aria-label="Filtrer par thème"
-            style={{ display: 'flex', flexWrap: 'wrap', background: 'var(--panel)', borderRadius: '8px', padding: '4px' }}
-          >
-            {v.themes.map((f, fIndex) => (
-              <button
-                key={fIndex}
-                type="button"
-                onClick={f.pick}
-                aria-pressed={f.on}
-                style={{ border: '0', borderRadius: '6px', minHeight: '44px', padding: '0 16px', fontWeight: '600', background: f.bg }}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 520px), 1fr))', gap: '24px' }}>
           {v.ideas.map((i, iIndex) => (
@@ -138,22 +107,9 @@ export default function HomeScreen({ v }) {
                 <h3 style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '21px', lineHeight: '1.2' }}>{i.title}</h3>
                 <p style={{ margin: '0' }}>{i.text}</p>
                 <span style={{ color: 'var(--muted)' }}>{i.meta}</span>
-                <button
-                  type="button"
-                  onClick={i.use}
-                  style={{
-                    marginTop: 'auto',
-                    alignSelf: 'flex-start',
-                    border: '2px solid var(--ink)',
-                    borderRadius: '8px',
-                    minHeight: '44px',
-                    padding: '0 16px',
-                    fontWeight: '600',
-                    background: 'transparent'
-                  }}
-                >
+                <Button variant="outline" size="touch" className="mt-auto self-start" onClick={i.use}>
                   Utiliser cette idée
-                </button>
+                </Button>
               </div>
             </article>
           ))}
