@@ -1,12 +1,178 @@
+@layer theme, base, openstudio, components, utilities;
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 @import '@fontsource-variable/bricolage-grotesque';
 @import '@fontsource-variable/instrument-sans';
+
+/* Le thème nuit suit data-mode, y compris pour les fenêtres que shadcn/ui affiche hors de .os. */
+@custom-variant dark (&:is(:root:has(.os[data-mode='nuit']) *));
+
+@theme inline {
+  --font-sans: var(--font-text);
+  --font-heading: var(--font-display);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--ui-muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Couleurs des composants shadcn/ui, reprises de la palette .os.
+   --ui-muted est un fond ; --muted, dans .os, est une couleur de texte. */
+:root {
+  --radius: 0.5rem;
+  --background: #f8fbfb;
+  --foreground: #0f2a33;
+  --card: #f8fbfb;
+  --card-foreground: #0f2a33;
+  --popover: #f8fbfb;
+  --popover-foreground: #0f2a33;
+  --primary: #f2b01e;
+  --primary-foreground: #0f2a33;
+  --secondary: #dfe7e9;
+  --secondary-foreground: #0f2a33;
+  --ui-muted: #dfe7e9;
+  --muted-foreground: #48626b;
+  --accent: #dfe7e9;
+  --accent-foreground: #0f2a33;
+  --destructive: #a62b1a;
+  --destructive-foreground: #fff;
+  --border: #b9c8cc;
+  --input: #56717a;
+  --ring: #1e5fd6;
+  --chart-1: #f2b01e;
+  --chart-2: #1e5fd6;
+  --chart-3: #a62b1a;
+  --chart-4: #56717a;
+  --chart-5: #48626b;
+  --sidebar: #f8fbfb;
+  --sidebar-foreground: #0f2a33;
+  --sidebar-primary: #f2b01e;
+  --sidebar-primary-foreground: #0f2a33;
+  --sidebar-accent: #dfe7e9;
+  --sidebar-accent-foreground: #0f2a33;
+  --sidebar-border: #b9c8cc;
+  --sidebar-ring: #1e5fd6;
+}
+:root:has(.os[data-mode='nuit']) {
+  --background: #17363f;
+  --foreground: #edf4f3;
+  --card: #17363f;
+  --card-foreground: #edf4f3;
+  --popover: #17363f;
+  --popover-foreground: #edf4f3;
+  --primary: #f2b01e;
+  --primary-foreground: #0f2a33;
+  --secondary: #0c242d;
+  --secondary-foreground: #edf4f3;
+  --ui-muted: #0c242d;
+  --muted-foreground: #a9c0c5;
+  --accent: #0c242d;
+  --accent-foreground: #edf4f3;
+  --destructive: #ffa08f;
+  --destructive-foreground: #0f2a33;
+  --border: #35565f;
+  --input: #7f9da5;
+  --ring: #8dbaff;
+  --chart-1: #f2b01e;
+  --chart-2: #8dbaff;
+  --chart-3: #ffa08f;
+  --chart-4: #7f9da5;
+  --chart-5: #a9c0c5;
+  --sidebar: #17363f;
+  --sidebar-foreground: #edf4f3;
+  --sidebar-primary: #f2b01e;
+  --sidebar-primary-foreground: #0f2a33;
+  --sidebar-accent: #0c242d;
+  --sidebar-accent-foreground: #edf4f3;
+  --sidebar-border: #35565f;
+  --sidebar-ring: #8dbaff;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply text-foreground;
+  }
+}
+
+/* Couche placée après la base Tailwind et avant ses classes, qui gardent donc la priorité. */
+@layer openstudio {
+  /* Les écrans d'origine, écrits sans classe, gardent les réglages par défaut du navigateur.
+     Un élément avec className, et tout ce qu'il contient, suit Tailwind. */
+  :where(.os, .os *):where(:not([class]:not(.os), [class]:not(.os) *, svg, svg *)) {
+    all: revert;
+  }
+  body {
+    margin: 0;
+  }
+  .os textarea::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .os button,
+  .os textarea,
+  .os select {
+    font: inherit;
+    color: inherit;
+  }
+  .os button {
+    cursor: pointer;
+  }
+  .os a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .os a:focus-visible,
+  .os button:focus-visible,
+  .os textarea:focus-visible,
+  .os select:focus-visible,
+  .os label:focus-within {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+  }
+}
 
 :root {
   --font-display: 'Bricolage Grotesque Variable', sans-serif;
   --font-text: 'Instrument Sans Variable', system-ui, sans-serif;
-}
-body {
-  margin: 0;
 }
 .os {
   color-scheme: light;
@@ -38,23 +204,6 @@ body {
   --danger: #ffa08f;
   --blue: #8dbaff;
 }
-.os textarea::placeholder {
-  color: var(--muted);
-  opacity: 1;
-}
-.os button,
-.os textarea,
-.os select {
-  font: inherit;
-  color: inherit;
-}
-.os button {
-  cursor: pointer;
-}
-.os a {
-  color: inherit;
-  text-decoration: none;
-}
 @media (max-width: 640px) {
   .os nav {
     order: 3;
@@ -65,14 +214,6 @@ body {
   .os nav a {
     flex: none;
   }
-}
-.os a:focus-visible,
-.os button:focus-visible,
-.os textarea:focus-visible,
-.os select:focus-visible,
-.os label:focus-within {
-  outline: 3px solid var(--blue);
-  outline-offset: 2px;
 }
 @keyframes os-avant {
   from {
