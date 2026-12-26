@@ -11,11 +11,15 @@ const toggleVariants = cva(
       variant: {
         default: "bg-transparent",
         outline: "border-input hover:bg-muted border bg-transparent",
+        segmented: "aria-pressed:bg-(--seg)",
+        tile: "hover:bg-muted aria-pressed:bg-(--pick) bg-(--bg)",
       },
       size: {
         default:
           "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         sm: "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        touch: "h-11 rounded-md px-1.5 text-[1em] font-semibold",
+        tile: "min-h-12 justify-start px-3.5 py-2.5 text-left text-[1em] font-semibold whitespace-normal",
         lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
       },
     },

@@ -1,3 +1,7 @@
+import ChoiceGroup from '@/components/ChoiceGroup';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+
 // Voix, doublage, bruitages et bande-son.
 export default function AudioScreen({ v }) {
   return (
@@ -8,34 +12,12 @@ export default function AudioScreen({ v }) {
           {v.tapeSel ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
               <strong style={{ fontWeight: '600' }}>{v.tapeTitle}</strong>
-              <button
-                type="button"
-                onClick={v.tapePlay}
-                style={{
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '44px',
-                  padding: '0 14px',
-                  fontWeight: '600',
-                  background: 'var(--panel)'
-                }}
-              >
+              <Button variant="outline" size="touch" onClick={v.tapePlay}>
                 {v.tapePlayLabel}
-              </button>
-              <button
-                type="button"
-                onClick={v.tapeRemove}
-                style={{
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '44px',
-                  padding: '0 14px',
-                  fontWeight: '600',
-                  background: 'var(--panel)'
-                }}
-              >
+              </Button>
+              <Button variant="outline" size="touch" onClick={v.tapeRemove}>
                 Retirer
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>
@@ -120,23 +102,12 @@ export default function AudioScreen({ v }) {
           }}
         >
           <h2 style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '22px' }}>Tes sons</h2>
-          <div
-            role="group"
+          <ChoiceGroup
+            options={v.soundFilters}
+            className="w-fit bg-(--panel) [--seg:var(--bg)]"
+            itemClassName="flex-none px-3"
             aria-label="Filtrer les sons"
-            style={{ display: 'flex', background: 'var(--panel)', borderRadius: '8px', padding: '4px' }}
-          >
-            {v.soundFilters.map((f, fIndex) => (
-              <button
-                key={fIndex}
-                type="button"
-                onClick={f.pick}
-                aria-pressed={f.on}
-                style={{ border: '0', borderRadius: '6px', minHeight: '44px', padding: '0 12px', fontWeight: '600', background: f.bg }}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {v.sounds_list.map((n, nIndex) => (
@@ -152,26 +123,11 @@ export default function AudioScreen({ v }) {
                 gap: '10px 16px'
               }}
             >
-              <button
-                type="button"
-                onClick={n.play}
-                aria-label={n.playLabel}
-                style={{
-                  flex: 'none',
-                  width: '48px',
-                  height: '48px',
-                  border: '0',
-                  borderRadius: '50%',
-                  background: 'var(--ink)',
-                  color: 'var(--panel)',
-                  display: 'grid',
-                  placeItems: 'center'
-                }}
-              >
+              <Button variant="ink" size="icon-round" onClick={n.play} aria-label={n.playLabel}>
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                   <path d={n.icon} />
                 </svg>
-              </button>
+              </Button>
               <div style={{ flex: '3 1 200px', minWidth: '0' }}>
                 <h3 style={{ margin: '0', fontSize: '16px', fontWeight: '600' }}>{n.title}</h3>
                 <span style={{ color: 'var(--muted)', fontSize: '14px' }}>{n.sub}</span>
@@ -188,21 +144,9 @@ export default function AudioScreen({ v }) {
                 {n.dur}
                 {' s'}
               </span>
-              <button
-                type="button"
-                onClick={n.add}
-                style={{
-                  flex: 'none',
-                  border: '0',
-                  borderRadius: '8px',
-                  minHeight: '44px',
-                  padding: '0 14px',
-                  fontWeight: '600',
-                  background: 'var(--bg)'
-                }}
-              >
+              <Button variant="secondary" size="touch" onClick={n.add}>
                 Poser sur le montage
-              </button>
+              </Button>
             </article>
           ))}
         </div>
@@ -222,19 +166,7 @@ export default function AudioScreen({ v }) {
         }}
       >
         <h1 style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '30px', lineHeight: '1.1' }}>Nouveau son</h1>
-        <div role="group" aria-label="Type de travail" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-          {v.audioModes.map((q, qIndex) => (
-            <button
-              key={qIndex}
-              type="button"
-              onClick={q.pick}
-              aria-pressed={q.on}
-              style={{ border: '0', borderRadius: '8px', minHeight: '48px', padding: '0 10px', fontWeight: '600', background: q.bg }}
-            >
-              {q.label}
-            </button>
-          ))}
-        </div>
+        <ChoiceGroup options={v.audioModes} variant="tile" itemClassName="justify-center text-center" aria-label="Type de travail" />
         <p style={{ margin: '-8px 0 0' }}>{v.audioHint}</p>
         {v.needsClip ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -300,27 +232,20 @@ export default function AudioScreen({ v }) {
             <label htmlFor="os-script" style={{ fontWeight: '600' }}>
               Texte à lire
             </label>
-            <textarea
+            <Textarea
               id="os-script"
               rows={5}
               value={v.script}
               onChange={v.setScript}
+              aria-invalid={v.audioErr}
+              aria-describedby={v.audioErr ? 'os-script-err' : undefined}
               placeholder="Écris exactement ce que la voix doit dire."
-              style={{
-                boxSizing: 'border-box',
-                width: '100%',
-                resize: 'vertical',
-                border: '2px solid var(--edge)',
-                borderRadius: '8px',
-                padding: '12px',
-                background: 'var(--field)',
-                lineHeight: '1.45'
-              }}
+              className="min-h-34 resize-y p-3 md:text-base"
             />
           </div>
         ) : null}
         {v.audioErr ? (
-          <span role="alert" style={{ color: 'var(--danger)', fontWeight: '600' }}>
+          <span id="os-script-err" role="alert" style={{ color: 'var(--danger)', fontWeight: '600' }}>
             Écris le texte que la voix doit lire.
           </span>
         ) : null}
@@ -329,21 +254,7 @@ export default function AudioScreen({ v }) {
             <span id="avo" style={{ fontWeight: '600' }}>
               Voix
             </span>
-            <div role="group" aria-labelledby="avo" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              {v.voices.map((v, vIndex) => (
-                <button
-                  key={vIndex}
-                  type="button"
-                  onClick={v.pick}
-                  aria-pressed={v.on}
-                  style={{ border: '0', borderRadius: '8px', padding: '10px 14px', textAlign: 'left', background: v.bg }}
-                >
-                  <strong style={{ fontWeight: '600' }}>{v.label}</strong>
-                  <br />
-                  <span style={{ fontSize: '14px' }}>{v.text}</span>
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup options={v.voices} variant="tile" itemClassName="flex-col items-start gap-0" aria-labelledby="avo" />
           </div>
         ) : null}
         {v.needsText ? (
@@ -351,31 +262,7 @@ export default function AudioScreen({ v }) {
             <span id="art" style={{ fontWeight: '600' }}>
               Rythme
             </span>
-            <div
-              role="group"
-              aria-labelledby="art"
-              style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-            >
-              {v.rates.map((q, qIndex) => (
-                <button
-                  key={qIndex}
-                  type="button"
-                  onClick={q.pick}
-                  aria-pressed={q.on}
-                  style={{
-                    flex: '1',
-                    border: '0',
-                    borderRadius: '6px',
-                    minHeight: '44px',
-                    padding: '0 6px',
-                    fontWeight: '600',
-                    background: q.bg
-                  }}
-                >
-                  {q.label}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup options={v.rates} aria-labelledby="art" />
           </div>
         ) : null}
         {v.isDub ? (
@@ -384,61 +271,13 @@ export default function AudioScreen({ v }) {
               <span id="ala" style={{ fontWeight: '600' }}>
                 Langue
               </span>
-              <div
-                role="group"
-                aria-labelledby="ala"
-                style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-              >
-                {v.langs.map((q, qIndex) => (
-                  <button
-                    key={qIndex}
-                    type="button"
-                    onClick={q.pick}
-                    aria-pressed={q.on}
-                    style={{
-                      flex: '1',
-                      border: '0',
-                      borderRadius: '6px',
-                      minHeight: '44px',
-                      padding: '0 6px',
-                      fontWeight: '600',
-                      background: q.bg
-                    }}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
+              <ChoiceGroup options={v.langs} aria-labelledby="ala" />
             </div>
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <span id="ali" style={{ fontWeight: '600' }}>
                 Ajuster les lèvres
               </span>
-              <div
-                role="group"
-                aria-labelledby="ali"
-                style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-              >
-                {v.lips.map((q, qIndex) => (
-                  <button
-                    key={qIndex}
-                    type="button"
-                    onClick={q.pick}
-                    aria-pressed={q.on}
-                    style={{
-                      flex: '1',
-                      border: '0',
-                      borderRadius: '6px',
-                      minHeight: '44px',
-                      padding: '0 6px',
-                      fontWeight: '600',
-                      background: q.bg
-                    }}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
+              <ChoiceGroup options={v.lips} aria-labelledby="ali" />
             </div>
           </>
         ) : null}
@@ -448,71 +287,14 @@ export default function AudioScreen({ v }) {
               <span id="aki" style={{ fontWeight: '600' }}>
                 Tu veux ajouter
               </span>
-              <div
-                role="group"
-                aria-labelledby="aki"
-                style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-              >
-                {v.foleyKinds.map((q, qIndex) => (
-                  <button
-                    key={qIndex}
-                    type="button"
-                    onClick={q.pick}
-                    aria-pressed={q.on}
-                    style={{
-                      flex: '1',
-                      border: '0',
-                      borderRadius: '6px',
-                      minHeight: '44px',
-                      padding: '0 6px',
-                      fontWeight: '600',
-                      background: q.bg
-                    }}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
+              <ChoiceGroup options={v.foleyKinds} aria-labelledby="aki" />
             </div>
-            <div role="group" aria-label="Choix du son" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              {v.presets.map((q, qIndex) => (
-                <button
-                  key={qIndex}
-                  type="button"
-                  onClick={q.pick}
-                  aria-pressed={q.on}
-                  style={{
-                    border: '0',
-                    borderRadius: '8px',
-                    minHeight: '48px',
-                    padding: '0 14px',
-                    textAlign: 'left',
-                    fontWeight: '600',
-                    background: q.bg
-                  }}
-                >
-                  {q.label}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup options={v.presets} variant="tile" aria-label="Choix du son" />
           </>
         ) : null}
-        <button
-          type="button"
-          onClick={v.generateSound}
-          style={{
-            marginTop: 'auto',
-            border: '0',
-            borderRadius: '8px',
-            minHeight: '60px',
-            fontWeight: '600',
-            fontSize: '18px',
-            background: '#F2B01E',
-            color: '#0F2A33'
-          }}
-        >
+        <Button size="hero" className="mt-auto" onClick={v.generateSound}>
           {v.audioGenLabel}
-        </button>
+        </Button>
       </aside>
     </main>
   );

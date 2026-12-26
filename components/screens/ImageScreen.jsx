@@ -1,3 +1,7 @@
+import ChoiceGroup from '@/components/ChoiceGroup';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+
 // Création d'images.
 export default function ImageScreen({ v }) {
   return (
@@ -48,66 +52,18 @@ export default function ImageScreen({ v }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <h2 style={{ margin: '0', fontFamily: 'var(--font-display)', fontSize: '19px', fontWeight: '700' }}>{v.imgStatus}</h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            <button
-              type="button"
-              onClick={v.useStart}
-              style={{
-                border: '0',
-                borderRadius: '8px',
-                minHeight: '60px',
-                fontWeight: '600',
-                fontSize: '18px',
-                background: '#F2B01E',
-                color: '#0F2A33',
-                minHeight: '48px',
-                padding: '0 18px',
-                fontSize: '16px'
-              }}
-            >
+            <Button size="touch" onClick={v.useStart}>
               Animer cette image
-            </button>
-            <button
-              type="button"
-              onClick={v.useEnd}
-              style={{
-                border: '0',
-                borderRadius: '8px',
-                minHeight: '44px',
-                padding: '0 14px',
-                fontWeight: '600',
-                background: 'var(--panel)'
-              }}
-            >
+            </Button>
+            <Button variant="outline" size="touch" onClick={v.useEnd}>
               Utiliser comme image de fin
-            </button>
-            <button
-              type="button"
-              onClick={v.useCast}
-              style={{
-                border: '0',
-                borderRadius: '8px',
-                minHeight: '44px',
-                padding: '0 14px',
-                fontWeight: '600',
-                background: 'var(--panel)'
-              }}
-            >
+            </Button>
+            <Button variant="outline" size="touch" onClick={v.useCast}>
               Placer dans une vidéo
-            </button>
-            <button
-              type="button"
-              onClick={v.download}
-              style={{
-                border: '0',
-                borderRadius: '8px',
-                minHeight: '44px',
-                padding: '0 14px',
-                fontWeight: '600',
-                background: 'var(--panel)'
-              }}
-            >
+            </Button>
+            <Button variant="outline" size="touch" onClick={v.download}>
               Télécharger
-            </button>
+            </Button>
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -146,57 +102,26 @@ export default function ImageScreen({ v }) {
           <span id="ityp" style={{ fontWeight: '600' }}>
             Tu veux créer
           </span>
-          <div
-            role="group"
-            aria-labelledby="ityp"
-            style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-          >
-            {v.imgTypes.map((q, qIndex) => (
-              <button
-                key={qIndex}
-                type="button"
-                onClick={q.pick}
-                aria-pressed={q.on}
-                style={{
-                  flex: '1',
-                  border: '0',
-                  borderRadius: '6px',
-                  minHeight: '44px',
-                  padding: '0 6px',
-                  fontWeight: '600',
-                  background: q.bg
-                }}
-              >
-                {q.label}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup options={v.imgTypes} aria-labelledby="ityp" />
         </div>
         <p style={{ margin: '-10px 0 0' }}>{v.imgTypeHint}</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <label htmlFor="os-img" style={{ fontWeight: '600' }}>
             Décris ton image
           </label>
-          <textarea
+          <Textarea
             id="os-img"
             rows={4}
             value={v.imgPrompt}
             onChange={v.setImgPrompt}
+            aria-invalid={v.imgErr}
+            aria-describedby={v.imgErr ? 'os-img-err' : undefined}
             placeholder="Exemple : une potière façonne un vase dans une cour ombragée."
-            style={{
-              boxSizing: 'border-box',
-              width: '100%',
-              resize: 'vertical',
-              border: '2px solid var(--edge)',
-              borderRadius: '8px',
-              padding: '12px',
-              background: 'var(--field)',
-              lineHeight: '1.45'
-            }}
+            className="min-h-28 resize-y p-3 md:text-base"
           />
         </div>
         {v.imgErr ? (
-          <span role="alert" style={{ color: 'var(--danger)', fontWeight: '600' }}>
+          <span id="os-img-err" role="alert" style={{ color: 'var(--danger)', fontWeight: '600' }}>
             Décris ton image ou ajoute une référence.
           </span>
         ) : null}
@@ -216,7 +141,14 @@ export default function ImageScreen({ v }) {
                 onClick={m.remove}
                 aria-label={m.label}
                 title="Retirer"
-                style={{ height: '64px', padding: '0', border: '0', borderRadius: '6px', overflow: 'hidden', background: 'var(--bg)' }}
+                style={{
+                  height: '64px',
+                  padding: '0',
+                  border: '0',
+                  borderRadius: '6px',
+                  overflow: 'hidden',
+                  background: 'var(--bg)'
+                }}
               >
                 <img src={m.src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               </button>
@@ -253,79 +185,18 @@ export default function ImageScreen({ v }) {
             <span id="ifmt" style={{ fontWeight: '600' }}>
               Format
             </span>
-            <div
-              role="group"
-              aria-labelledby="ifmt"
-              style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-            >
-              {v.imgRatios.map((q, qIndex) => (
-                <button
-                  key={qIndex}
-                  type="button"
-                  onClick={q.pick}
-                  aria-pressed={q.on}
-                  style={{
-                    flex: '1',
-                    border: '0',
-                    borderRadius: '6px',
-                    minHeight: '44px',
-                    padding: '0 6px',
-                    fontWeight: '600',
-                    background: q.bg
-                  }}
-                >
-                  {q.label}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup options={v.imgRatios} aria-labelledby="ifmt" />
           </div>
           <div style={{ flex: '2 1 120px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span id="inb" style={{ fontWeight: '600' }}>
               Nombre
             </span>
-            <div
-              role="group"
-              aria-labelledby="inb"
-              style={{ display: 'flex', background: 'var(--bg)', borderRadius: '8px', padding: '4px' }}
-            >
-              {v.imgCounts.map((q, qIndex) => (
-                <button
-                  key={qIndex}
-                  type="button"
-                  onClick={q.pick}
-                  aria-pressed={q.on}
-                  style={{
-                    flex: '1',
-                    border: '0',
-                    borderRadius: '6px',
-                    minHeight: '44px',
-                    padding: '0 6px',
-                    fontWeight: '600',
-                    background: q.bg
-                  }}
-                >
-                  {q.label}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup options={v.imgCounts} aria-labelledby="inb" />
           </div>
         </div>
-        <button
-          type="button"
-          onClick={v.generateImages}
-          style={{
-            marginTop: 'auto',
-            border: '0',
-            borderRadius: '8px',
-            minHeight: '60px',
-            fontWeight: '600',
-            fontSize: '18px',
-            background: '#F2B01E',
-            color: '#0F2A33'
-          }}
-        >
+        <Button size="hero" className="mt-auto" onClick={v.generateImages}>
           {v.imgGenLabel}
-        </button>
+        </Button>
       </aside>
     </main>
   );
