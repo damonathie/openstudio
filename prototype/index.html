@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenStudio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.os{color-scheme:light;--bg:#DFE7E9;--panel:#F8FBFB;--ink:#0F2A33;--stage:#0F2A33;--muted:#48626B;--line:#B9C8CC;--edge:#56717A;--seg:#fff;--field:#fff;--pick:#C9DAF7;--danger:#A62B1A;--blue:#1E5FD6}
+.os[data-mode="nuit"]{color-scheme:dark;--bg:#0C242D;--panel:#17363F;--ink:#EDF4F3;--stage:#06161C;--muted:#A9C0C5;--line:#35565F;--edge:#7F9DA5;--seg:#33606C;--field:#0C242D;--pick:#2B5192;--danger:#FFA08F;--blue:#8DBAFF}
+.os textarea::placeholder{color:var(--muted);opacity:1}
+.os button,.os textarea,.os select{font:inherit;color:inherit}
+.os button{cursor:pointer}
+@media (max-width:640px){.os nav{order:3;width:100%;flex-wrap:nowrap!important;overflow-x:auto}.os nav button{flex:none}}
+.os button:focus-visible,.os textarea:focus-visible,.os select:focus-visible,.os label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+@keyframes os-avant{from{transform:scale(1)}to{transform:scale(1.35)}}
+@keyframes os-arriere{from{transform:scale(1.35)}to{transform:scale(1)}}
+@keyframes os-lateral{from{transform:scale(1.25) translateX(9%)}to{transform:scale(1.25) translateX(-9%)}}
+@keyframes os-grue{from{transform:scale(1.25) translateY(-9%)}to{transform:scale(1.25) translateY(9%)}}
+@keyframes os-orbite{from{transform:perspective(900px) scale(1.3) rotateY(-14deg)}to{transform:perspective(900px) scale(1.3) rotateY(14deg)}}
+@keyframes os-fixe{from{transform:none}to{transform:none}}
+@keyframes os-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.os *{animation:none!important}}
+.os label:has(input[type=file]){cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="modele">
+<div class="os" data-mode="{{ mode }}" style="min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45; display: flex; flex-direction: column">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; padding: 12px clamp(14px, 4vw, 24px); background: var(--panel)">
+<div style="display: flex; align-items: center; gap: 10px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 21px">
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9a5 5 0 0 1 5-5h8v24H8a5 5 0 0 1-5-5Z" fill="currentColor"/><path d="M19 4h5a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5h-5Z" fill="#F2B01E"/></svg>
+OpenStudio</div>
+<nav aria-label="Navigation principale" style="display: flex; flex-wrap: wrap; gap: 4px">
+<sc-for list="{{ nav }}" as="n" hint-placeholder-count="3">
+<button type="button" onClick="{{ n.go }}" aria-current="{{ n.current }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 clamp(9px, 2.4vw, 16px); font-weight: 600; background: {{ n.bg }}">{{ n.label }}</button>
+</sc-for>
+</nav>
+<button type="button" onClick="{{ toggleMode }}" style="margin-left: auto; border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 600; background: var(--bg)"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ modeIcon }}"></path></svg>{{ modeLabel }}</button>
+</header>
+
+<sc-if value="{{ isStudio }}" hint-placeholder-val="{{ true }}">
+<main style="flex: 1; display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; align-items: stretch">
+
+<sc-if value="{{ picking }}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="amb" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div><h2 id="amb" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; line-height: 1.2">Choisis une ambiance</h2><span>Chaque vignette montre ton image avec sa lumière et ses couleurs.</span></div>
+<button type="button" onClick="{{ closePicker }}" style="border: 0; border-radius: 8px; min-height: 52px; padding: 0 22px; font-weight: 600; font-size: 17px; background: #F2B01E; color: #0F2A33">Garder « {{ moodLabel }} »</button>
+</div>
+<div role="group" aria-labelledby="amb" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 16px">
+<sc-for list="{{ moods }}" as="a" hint-placeholder-count="9">
+<button type="button" onClick="{{ a.pick }}" aria-pressed="{{ a.on }}" style="border: 4px solid {{ a.ring }}; padding: 0; border-radius: 6px; overflow: hidden; background: var(--panel); text-align: left"><img src="{{ stageSrc }}" alt="" style="width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; filter: {{ a.filter }}"><span style="display: block; padding: 10px 14px 12px"><strong style="font-weight: 600; font-size: 16px">{{ a.label }}</strong><br><span style="font-size: 14px; color: var(--muted)">{{ a.text }}</span></span></button>
+</sc-for>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{ notPicking }}" hint-placeholder-val="{{ true }}">
+<section aria-label="Aperçu" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="position: relative; aspect-ratio: 16 / 9; background: var(--stage); border-radius: 6px; overflow: hidden; display: flex; justify-content: center">
+<div style="position: relative; height: 100%; aspect-ratio: {{ frameRatio }}; overflow: hidden; background: #1C3B45">
+<sc-if value="{{ hasImage }}" hint-placeholder-val="{{ true }}">
+<img src="{{ stageSrc }}" alt="{{ stageAlt }}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: {{ dim }}; animation: {{ stageAnim }}; animation-play-state: {{ playState }}">
+</sc-if>
+<sc-if value="{{ clipVideo }}" hint-placeholder-val="{{ false }}">
+<video src="{{ clipVideo }}" controls="{{ true }}" aria-label="{{ stageAlt }}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0F2A33; filter: {{ moodFilter }}"></video>
+</sc-if>
+<sc-if value="{{ showRefVideo }}" hint-placeholder-val="{{ false }}">
+<video src="{{ refUrl }}" controls="{{ true }}" aria-label="Vidéo de référence" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--stage)"></video>
+</sc-if>
+<sc-if value="{{ isGenerating }}" hint-placeholder-val="{{ false }}">
+<img src="{{ stageSrc }}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: {{ moodFilter }}; clip-path: {{ reveal }}">
+<div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: {{ pct }}; width: 4px; background: #F2B01E; color: #0F2A33"></div>
+</sc-if>
+</div>
+<sc-if value="{{ showEnd }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; right: 16px; bottom: 16px; width: 168px; border: 3px solid #fff; border-radius: 6px; overflow: hidden; background: #0F2A33; color: #fff"><img src="{{ endSrc }}" alt="Image de fin" style="width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; filter: {{ moodFilter }}"><span style="display: block; padding: 4px 10px; font-size: 13px; font-weight: 600">Image de fin</span></div>
+</sc-if>
+<sc-if value="{{ isEmptyMontage }}" hint-placeholder-val="{{ false }}">
+<p style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #E8F0F1; font-size: 18px">Ton montage est vide. Ajoute un plan depuis « Mes plans ».</p>
+</sc-if>
+</div>
+
+<sc-if value="{{ fromVideo }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 id="keep" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">Que garder de la vidéo ?</h2>
+<div role="group" aria-labelledby="keep" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px">
+<sc-for list="{{ keeps }}" as="k" hint-placeholder-count="2">
+<button type="button" onClick="{{ k.pick }}" aria-pressed="{{ k.on }}" style="border: 0; border-radius: 6px; padding: 16px; min-height: 92px; text-align: left; display: flex; flex-direction: column; gap: 4px; background: {{ k.bg }}; color: {{ k.fg }}"><strong style="font-weight: 600; font-size: 17px">{{ k.label }}</strong><span>{{ k.text }}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ fromImage }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 id="cam" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">Mouvement de caméra</h2>
+<div role="group" aria-labelledby="cam" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px">
+<sc-for list="{{ cams }}" as="c" hint-placeholder-count="6">
+<button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="border: 0; border-radius: 6px; padding: 10px 12px; min-height: 92px; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; background: {{ c.bg }}; color: {{ c.fg }}; font-weight: 600">
+<svg width="44" height="34" viewBox="0 0 44 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ c.icon }}"></path></svg>
+<span>{{ c.label }}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isGenerating }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<div><strong style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px">{{ stepLabel }}</strong><br>{{ pct }} terminé. Tu peux ouvrir « Mes plans » en attendant.</div>
+<button type="button" onClick="{{ cancel }}" style="border: 2px solid var(--ink); background: transparent; border-radius: 8px; min-height: 48px; padding: 0 20px; font-weight: 600">Annuler</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ canPlay }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 16px">
+<button type="button" onClick="{{ togglePlay }}" aria-label="{{ playLabel }}" style="flex: none; width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--ink); color: var(--panel); display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="{{ playIcon }}"></path></svg></button>
+<div style="flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden"><div style="height: 100%; background: var(--blue); transform-origin: left; transform: scaleX(0); animation: {{ barAnim }}; animation-play-state: {{ playState }}"></div></div>
+<span style="font-variant-numeric: tabular-nums">{{ stageDur }}</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ isResult }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 id="tools" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">Transformer ce plan</h2>
+<div role="group" aria-labelledby="tools" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 10px">
+<sc-for list="{{ tools }}" as="o" hint-placeholder-count="4">
+<button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="border: 0; border-radius: 6px; padding: 12px 14px; min-height: 84px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; background: {{ o.bg }}"><strong style="font-weight: 600; font-size: 16px">{{ o.label }}</strong><span style="font-size: 14px">{{ o.text }}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isMontage }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="background: var(--stage); border-radius: 6px; padding: 14px 0; overflow-x: auto">
+<div style="display: flex; gap: 4px; min-width: 520px; padding: 0 14px">
+<sc-for list="{{ track }}" as="t" hint-placeholder-count="3">
+<button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="flex: {{ t.dur }} 1 0; min-width: 0; height: 104px; padding: 0; border: 4px solid {{ t.ring }}; background: #1C3B45; border-radius: 6px; overflow: hidden; position: relative"><img src="{{ t.src }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block; filter: {{ t.filter }}"><span style="position: absolute; left: 6px; bottom: 6px; background: var(--stage); color: #fff; border-radius: 4px; padding: 2px 8px; font-size: 13px; font-weight: 600">{{ t.label }}</span></button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{ moveLeft }}" style="border: 0; background: var(--panel); border-radius: 8px; min-height: 44px; padding: 0 16px; font-weight: 600">Placer avant</button>
+<button type="button" onClick="{{ moveRight }}" style="border: 0; background: var(--panel); border-radius: 8px; min-height: 44px; padding: 0 16px; font-weight: 600">Placer après</button>
+<button type="button" onClick="{{ removeTrack }}" style="border: 0; background: var(--panel); border-radius: 8px; min-height: 44px; padding: 0 16px; font-weight: 600">Retirer du montage</button>
+</div>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<aside aria-label="Réglages" style="flex: 1 1 400px; min-width: 0; box-sizing: border-box; background: var(--panel); border-radius: 6px; padding: 24px; display: flex; flex-direction: column; gap: 22px">
+
+<sc-if value="{{ isForm }}" hint-placeholder-val="{{ true }}">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; line-height: 1.1">Nouveau plan</h1>
+<div role="group" aria-label="Point de départ" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ sources }}" as="q" hint-placeholder-count="2"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+<sc-if value="{{ fromImage }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span id="img" style="font-weight: 600">Image de départ</span><button type="button" onClick="{{ goImage }}" style="border: 0; background: none; padding: 6px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px">Créer une image</button></div>
+<div role="group" aria-labelledby="img" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<label style="position: relative; height: 64px; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; text-align: center; font-size: 13px; font-weight: 600; cursor: pointer; box-sizing: border-box">Importer<input type="file" accept="image/*" onChange="{{ upload }}" aria-label="Importer une image" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer"></label>
+<sc-for list="{{ samples }}" as="s" hint-placeholder-count="3">
+<button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" aria-label="{{ s.alt }}" style="height: 64px; padding: 0; border: 4px solid {{ s.ring }}; border-radius: 6px; overflow: hidden; background: none"><img src="{{ s.src }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block"></button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<sc-if value="{{ noEnd }}" hint-placeholder-val="{{ true }}">
+<label style="flex: none; position: relative; width: 82px; height: 56px; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; font-size: 13px; font-weight: 600; cursor: pointer; box-sizing: border-box">Importer<input type="file" accept="image/*" onChange="{{ uploadEnd }}" aria-label="Importer une image de fin" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer"></label>
+</sc-if>
+<sc-if value="{{ endSrc }}" hint-placeholder-val="{{ false }}">
+<img src="{{ endSrc }}" alt="Image de fin" style="flex: none; width: 82px; height: 56px; object-fit: cover; border-radius: 6px; display: block">
+</sc-if>
+<div style="min-width: 0; flex: 1"><strong style="font-weight: 600">Image de fin</strong><br><span style="font-size: 14px; color: var(--muted)">Facultative : le plan se termine dessus.</span></div>
+<sc-if value="{{ endSrc }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ removeEnd }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 12px; font-weight: 600; background: var(--bg)">Retirer</button>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ fromVideo }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span id="vid" style="font-weight: 600">Vidéo de référence</span>
+<div role="group" aria-labelledby="vid" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<label style="position: relative; height: 64px; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; text-align: center; font-size: 13px; font-weight: 600; cursor: pointer; box-sizing: border-box">Importer<input type="file" accept="video/*" onChange="{{ uploadVideo }}" aria-label="Importer une vidéo" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer"></label>
+<sc-for list="{{ refs }}" as="v" hint-placeholder-count="3">
+<button type="button" onClick="{{ v.pick }}" aria-pressed="{{ v.on }}" aria-label="{{ v.alt }}" style="height: 64px; padding: 0; border: 4px solid {{ v.ring }}; border-radius: 6px; overflow: hidden; background: none"><img src="{{ v.src }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block"></button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span id="cast" style="font-weight: 600">Personnages et objets à placer</span>
+<div role="group" aria-labelledby="cast" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ cast }}" as="m" hint-placeholder-count="1">
+<button type="button" onClick="{{ m.remove }}" aria-label="{{ m.label }}" style="position: relative; height: 64px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--bg)"><img src="{{ m.src }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; right: 3px; top: 3px"><circle cx="12" cy="12" r="12" fill="#0F2A33"></circle><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2" stroke-linecap="round"></path></svg></button>
+</sc-for>
+<sc-if value="{{ canAddCast }}" hint-placeholder-val="{{ true }}">
+<label style="position: relative; height: 64px; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; text-align: center; font-size: 13px; font-weight: 600; cursor: pointer; box-sizing: border-box">Ajouter<input type="file" accept="image/*" onChange="{{ uploadCast }}" aria-label="Ajouter une image de personnage ou d&#39;objet" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer"></label>
+</sc-if>
+</div>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="os-prompt" style="font-weight: 600">{{ promptLabel }}</label>
+<textarea id="os-prompt" rows="4" value="{{ prompt }}" onChange="{{ setPrompt }}" placeholder="{{ promptHint }}" style="box-sizing: border-box; width: 100%; resize: vertical; border: 2px solid {{ promptBorder }}; border-radius: 8px; padding: 12px; background: var(--field); line-height: 1.45"></textarea>
+<sc-if value="{{ err }}" hint-placeholder-val="{{ false }}"><span role="alert" style="color: var(--danger); font-weight: 600">{{ errText }}</span></sc-if>
+</div>
+<button type="button" onClick="{{ togglePicker }}" aria-expanded="{{ picking }}" style="border: 0; border-radius: 8px; padding: 8px 14px 8px 8px; background: var(--bg); display: flex; align-items: center; gap: 14px; text-align: left"><img src="{{ stageSrc }}" alt="" style="width: 72px; height: 48px; object-fit: cover; border-radius: 5px; display: block; filter: {{ moodFilter }}"><span style="flex: 1"><span style="font-size: 14px; color: var(--muted)">Ambiance</span><br><strong style="font-weight: 600">{{ moodLabel }}</strong></span><span style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">Changer</span></button>
+<div style="display: flex; flex-wrap: wrap; gap: 18px">
+<div style="flex: 3 1 170px; display: flex; flex-direction: column; gap: 8px">
+<span id="fmt" style="font-weight: 600">Format</span>
+<div role="group" aria-labelledby="fmt" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ ratios }}" as="r" hint-placeholder-count="3"><button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ r.bg }}">{{ r.label }}</button></sc-for>
+</div>
+</div>
+<div style="flex: 2 1 120px; display: flex; flex-direction: column; gap: 8px">
+<span id="dur" style="font-weight: 600">Durée</span>
+<div role="group" aria-labelledby="dur" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ durs }}" as="d" hint-placeholder-count="2"><button type="button" onClick="{{ d.pick }}" aria-pressed="{{ d.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ d.bg }}">{{ d.label }}</button></sc-for>
+</div>
+</div>
+<div style="flex: 3 1 170px; display: flex; flex-direction: column; gap: 8px">
+<span id="qual" style="font-weight: 600">Qualité</span>
+<div role="group" aria-labelledby="qual" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ qualities }}" as="q" hint-placeholder-count="2"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+<div style="flex: 2 1 120px; display: flex; flex-direction: column; gap: 8px">
+<span id="son" style="font-weight: 600">Son</span>
+<div role="group" aria-labelledby="son" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ sounds }}" as="q" hint-placeholder-count="2"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+</div>
+<button type="button" onClick="{{ generate }}" style="margin-top: auto; border: 0; border-radius: 8px; min-height: 60px; font-weight: 600; font-size: 18px; background: #F2B01E; color: #0F2A33">Générer le plan</button>
+</sc-if>
+
+<sc-if value="{{ isGenerating }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; line-height: 1.1">{{ job.title }}</h1>
+<p style="margin: 0; font-size: 16px">{{ job.prompt }}</p>
+<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 24px; border-top: 1px solid var(--line); padding-top: 18px">
+<dt style="color: var(--muted)">Caméra</dt><dd style="margin: 0; font-weight: 600">{{ job.camLabel }}</dd>
+<dt style="color: var(--muted)">Format</dt><dd style="margin: 0; font-weight: 600">{{ job.ratio }}</dd>
+<dt style="color: var(--muted)">Durée</dt><dd style="margin: 0; font-weight: 600">{{ stageDur }}</dd>
+<dt style="color: var(--muted)">Qualité</dt><dd style="margin: 0; font-weight: 600">{{ job.quality }}</dd>
+<dt style="color: var(--muted)">Ambiance</dt><dd style="margin: 0; font-weight: 600">{{ job.moodLabel }}</dd>
+</dl>
+</sc-if>
+
+<sc-if value="{{ isTool }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; line-height: 1.1">{{ tool.label }}</h1>
+<p style="margin: 0; font-size: 16px">{{ tool.long }}</p>
+<sc-if value="{{ tool.text_input }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="os-change" style="font-weight: 600">Que veux-tu changer ?</label>
+<textarea id="os-change" rows="5" value="{{ change }}" onChange="{{ setChange }}" placeholder="Exemple : passe la scène de nuit, avec des lanternes sur la pirogue." style="box-sizing: border-box; width: 100%; resize: vertical; border: 2px solid {{ promptBorder }}; border-radius: 8px; padding: 12px; background: var(--field); line-height: 1.45"></textarea>
+<sc-if value="{{ err }}" hint-placeholder-val="{{ false }}"><span role="alert" style="color: var(--danger); font-weight: 600">Décris le changement à faire.</span></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ tool.has_options }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="{{ tool.label }}" style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ toolOptions }}" as="x" hint-placeholder-count="2"><button type="button" onClick="{{ x.pick }}" aria-pressed="{{ x.on }}" style="border: 0; border-radius: 8px; min-height: 52px; padding: 0 16px; text-align: left; font-weight: 600; background: {{ x.bg }}">{{ x.label }}</button></sc-for>
+</div>
+</sc-if>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<span>Ton plan d'origine est conservé.</span>
+<button type="button" onClick="{{ runTool }}" style="border: 0; border-radius: 8px; min-height: 60px; font-weight: 600; font-size: 18px; background: #F2B01E; color: #0F2A33">Créer la nouvelle version</button>
+<button type="button" onClick="{{ closeTool }}" style="border: 2px solid var(--ink); border-radius: 8px; min-height: 52px; font-weight: 600; background: transparent">Revenir au plan</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDetail }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; line-height: 1.1">{{ clip.title }}</h1>
+<p style="margin: 0; font-size: 16px">{{ clip.prompt }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" onClick="{{ copyPrompt }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--bg)">Copier le texte</button><button type="button" onClick="{{ toggleFav }}" aria-pressed="{{ isFav }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--bg)">{{ favLabel }}</button></div>
+<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 24px; border-top: 1px solid var(--line); padding-top: 18px">
+<dt style="color: var(--muted)">Caméra</dt><dd style="margin: 0; font-weight: 600">{{ clip.camLabel }}</dd>
+<dt style="color: var(--muted)">Format</dt><dd style="margin: 0; font-weight: 600">{{ clip.ratio }}</dd>
+<dt style="color: var(--muted)">Durée</dt><dd style="margin: 0; font-weight: 600">{{ stageDur }}</dd>
+<dt style="color: var(--muted)">Qualité</dt><dd style="margin: 0; font-weight: 600">{{ clip.quality }}</dd>
+<dt style="color: var(--muted)">Ambiance</dt><dd style="margin: 0; font-weight: 600">{{ clip.moodLabel }}</dd>
+<dt style="color: var(--muted)">Création</dt><dd style="margin: 0; font-weight: 600">{{ clip.created }}</dd>
+</dl>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<button type="button" onClick="{{ addToMontage }}" style="border: 0; border-radius: 8px; min-height: 60px; font-weight: 600; font-size: 18px; background: #F2B01E; color: #0F2A33">Ajouter au montage</button>
+<button type="button" onClick="{{ edit }}" style="border: 2px solid var(--ink); border-radius: 8px; min-height: 52px; font-weight: 600; background: transparent">Modifier et régénérer</button>
+<div style="display: flex; gap: 10px">
+<button type="button" onClick="{{ download }}" style="flex: 1; border: 0; border-radius: 8px; min-height: 48px; font-weight: 600; background: var(--bg)">Télécharger</button>
+<button type="button" onClick="{{ removeClip }}" style="flex: 1; border: 0; border-radius: 8px; min-height: 48px; font-weight: 600; background: var(--bg); color: var(--danger)">Supprimer</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isMontage }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; line-height: 1.1">Montage</h1>
+<p style="margin: 0; font-size: 16px">{{ montageSummary }}</p>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span id="exp" style="font-weight: 600">Format de la vidéo</span>
+<div role="group" aria-labelledby="exp" style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ exports }}" as="x" hint-placeholder-count="3"><button type="button" onClick="{{ x.pick }}" aria-pressed="{{ x.on }}" style="border: 0; border-radius: 8px; min-height: 52px; padding: 0 16px; display: flex; justify-content: space-between; align-items: center; font-weight: 600; background: {{ x.bg }}"><span>{{ x.use }}</span><span>{{ x.label }}</span></button></sc-for>
+</div>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<button type="button" onClick="{{ exportVideo }}" style="border: 0; border-radius: 8px; min-height: 60px; font-weight: 600; font-size: 18px; background: #F2B01E; color: #0F2A33">Exporter la vidéo</button>
+<button type="button" onClick="{{ goAudio }}" style="border: 2px solid var(--ink); border-radius: 8px; min-height: 52px; font-weight: 600; background: transparent">Modifier la bande-son</button>
+<button type="button" onClick="{{ goPlans }}" style="border: 2px solid var(--ink); border-radius: 8px; min-height: 52px; font-weight: 600; background: transparent">Ajouter un plan</button>
+</div>
+</sc-if>
+</aside>
+</main>
+</sc-if>
+
+<sc-if value="{{ isImage }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; align-items: stretch">
+<section aria-label="Planche d'images" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<div role="group" aria-label="Propositions" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px">
+<sc-for list="{{ board }}" as="b" hint-placeholder-count="4">
+<button type="button" onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" aria-label="{{ b.alt }}" style="border: 4px solid {{ b.ring }}; padding: 0; border-radius: 6px; overflow: hidden; background: var(--stage); aspect-ratio: 16 / 9; display: flex; justify-content: center"><img src="{{ b.src }}" alt="" style="height: 100%; aspect-ratio: {{ b.frame }}; max-width: 100%; object-fit: cover; display: block; filter: {{ b.filter }}; clip-path: {{ imgReveal }}"></button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">{{ imgStatus }}</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{ useStart }}" style="border: 0; border-radius: 8px; min-height: 60px; font-weight: 600; font-size: 18px; background: #F2B01E; color: #0F2A33; min-height: 48px; padding: 0 18px; font-size: 16px">Animer cette image</button>
+<button type="button" onClick="{{ useEnd }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--panel)">Utiliser comme image de fin</button>
+<button type="button" onClick="{{ useCast }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--panel)">Placer dans une vidéo</button>
+<button type="button" onClick="{{ download }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--panel)">Télécharger</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">Tes images</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px">
+<sc-for list="{{ gallery }}" as="b" hint-placeholder-count="6"><button type="button" onClick="{{ b.pick }}" aria-label="{{ b.alt }}" style="border: 0; padding: 0; border-radius: 6px; overflow: hidden; height: 84px; background: none"><img src="{{ b.src }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block; filter: {{ b.filter }}"></button></sc-for>
+</div>
+</div>
+</section>
+<aside aria-label="Réglages de l'image" style="flex: 1 1 400px; min-width: 0; box-sizing: border-box; background: var(--panel); border-radius: 6px; padding: 24px; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; line-height: 1.1">Nouvelle image</h1>
+<div style="flex: none; display: flex; flex-direction: column; gap: 8px">
+<span id="ityp" style="font-weight: 600">Tu veux créer</span>
+<div role="group" aria-labelledby="ityp" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ imgTypes }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+<p style="margin: -10px 0 0">{{ imgTypeHint }}</p>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="os-img" style="font-weight: 600">Décris ton image</label>
+<textarea id="os-img" rows="4" value="{{ imgPrompt }}" onChange="{{ setImgPrompt }}" placeholder="Exemple : une potière façonne un vase dans une cour ombragée." style="box-sizing: border-box; width: 100%; resize: vertical; border: 2px solid var(--edge); border-radius: 8px; padding: 12px; background: var(--field); line-height: 1.45"></textarea>
+</div>
+<sc-if value="{{ imgErr }}" hint-placeholder-val="{{ false }}">
+<span role="alert" style="color: var(--danger); font-weight: 600">Décris ton image ou ajoute une référence.</span>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span id="iref" style="font-weight: 600">Images de référence</span>
+<div role="group" aria-labelledby="iref" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ imgRefs }}" as="m" hint-placeholder-count="0"><button type="button" onClick="{{ m.remove }}" aria-label="{{ m.label }}" title="Retirer" style="height: 64px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--bg)"><img src="{{ m.src }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block"></button></sc-for>
+<sc-if value="{{ canAddImgRef }}" hint-placeholder-val="{{ true }}">
+<label style="position: relative; height: 64px; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; font-size: 13px; font-weight: 600; cursor: pointer; box-sizing: border-box">Ajouter<input type="file" accept="image/*" onChange="{{ uploadImgRef }}" aria-label="Ajouter une image de référence" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer"></label>
+
+</sc-if>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 18px">
+<div style="flex: 3 1 170px; display: flex; flex-direction: column; gap: 8px">
+<span id="ifmt" style="font-weight: 600">Format</span>
+<div role="group" aria-labelledby="ifmt" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ imgRatios }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+<div style="flex: 2 1 120px; display: flex; flex-direction: column; gap: 8px">
+<span id="inb" style="font-weight: 600">Nombre</span>
+<div role="group" aria-labelledby="inb" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ imgCounts }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+</div>
+<button type="button" onClick="{{ generateImages }}" style="margin-top: auto; border: 0; border-radius: 8px; min-height: 60px; font-weight: 600; font-size: 18px; background: #F2B01E; color: #0F2A33">{{ imgGenLabel }}</button>
+</aside>
+</main>
+</sc-if>
+
+<sc-if value="{{ isAudio }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; align-items: stretch">
+<section aria-label="Bande-son" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; line-height: 1.2">Bande-son du montage</h2>
+<sc-if value="{{ tapeSel }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><strong style="font-weight: 600">{{ tapeTitle }}</strong><button type="button" onClick="{{ tapePlay }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--panel)">{{ tapePlayLabel }}</button><button type="button" onClick="{{ tapeRemove }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--panel)">Retirer</button></div>
+</sc-if>
+</div>
+<div style="background: var(--stage); border-radius: 6px; padding: 16px; overflow-x: auto; color: #EDF4F3">
+<div style="min-width: 620px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 12px"><span style="flex: none; width: 78px"></span><div style="flex: 1; display: flex; gap: 4px"><sc-for list="{{ track }}" as="t" hint-placeholder-count="3"><img src="{{ t.src }}" alt="" style="flex: {{ t.dur }} 1 0; min-width: 0; height: 96px; object-fit: cover; border-radius: 4px; display: block; filter: {{ t.filter }}"></sc-for></div></div>
+<sc-for list="{{ lanes }}" as="l" hint-placeholder-count="3">
+<div style="display: flex; gap: 12px; align-items: center"><span style="flex: none; width: 78px; font-size: 14px; font-weight: 600">{{ l.label }}</span>
+<div style="flex: 1; position: relative; height: 60px; background: #17363F; border-radius: 4px; overflow: hidden">
+<sc-for list="{{ l.blocks }}" as="b" hint-placeholder-count="1"><button type="button" onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" style="position: absolute; top: 3px; bottom: 3px; left: {{ b.left }}; width: {{ b.width }}; box-sizing: border-box; border: 3px solid {{ b.ring }}; border-radius: 4px; background: {{ l.color }}; color: #0F2A33; padding: 0 10px; text-align: left; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ b.title }}</button></sc-for>
+</div></div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px">Tes sons</h2>
+<div role="group" aria-label="Filtrer les sons" style="display: flex; background: var(--panel); border-radius: 8px; padding: 4px"><sc-for list="{{ soundFilters }}" as="f" hint-placeholder-count="4"><button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="border: 0; border-radius: 6px; min-height: 44px; padding: 0 12px; font-weight: 600; background: {{ f.bg }}">{{ f.label }}</button></sc-for></div></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ sounds_list }}" as="n" hint-placeholder-count="4">
+<article style="background: var(--panel); border-radius: 6px; padding: 10px 14px 10px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px">
+<button type="button" onClick="{{ n.play }}" aria-label="{{ n.playLabel }}" style="flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--ink); color: var(--panel); display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="{{ n.icon }}"></path></svg></button>
+<div style="flex: 3 1 200px; min-width: 0"><h3 style="margin: 0; font-size: 16px; font-weight: 600">{{ n.title }}</h3><span style="color: var(--muted); font-size: 14px">{{ n.sub }}</span></div>
+<svg viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden="true" style="flex: 2 1 120px; min-width: 0; height: 36px; color: {{ n.color }}"><path d="{{ n.wave }}" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg>
+<span style="flex: none; width: 36px; text-align: right">{{ n.dur }} s</span>
+<button type="button" onClick="{{ n.add }}" style="flex: none; border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--bg)">Poser sur le montage</button>
+</article>
+</sc-for>
+</div>
+</section>
+<aside aria-label="Réglages du son" style="flex: 1 1 400px; min-width: 0; box-sizing: border-box; background: var(--panel); border-radius: 6px; padding: 24px; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; line-height: 1.1">Nouveau son</h1>
+<div role="group" aria-label="Type de travail" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><sc-for list="{{ audioModes }}" as="q" hint-placeholder-count="4"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="border: 0; border-radius: 8px; min-height: 48px; padding: 0 10px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for></div>
+<p style="margin: -8px 0 0">{{ audioHint }}</p>
+<sc-if value="{{ needsClip }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span id="acl" style="font-weight: 600">Vidéo à sonoriser</span>
+<div role="group" aria-labelledby="acl" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<label style="position: relative; height: 64px; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; font-size: 13px; font-weight: 600; cursor: pointer; box-sizing: border-box">Importer<input type="file" accept="video/*" onChange="{{ importForAudio }}" aria-label="Importer une vidéo à sonoriser" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer"></label>
+<sc-for list="{{ audioClips }}" as="v" hint-placeholder-count="3"><button type="button" onClick="{{ v.pick }}" aria-pressed="{{ v.on }}" aria-label="{{ v.alt }}" style="height: 64px; padding: 0; border: 4px solid {{ v.ring }}; border-radius: 6px; overflow: hidden; background: none"><img src="{{ v.src }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block; filter: {{ v.filter }}"></button></sc-for>
+</div>
+</div>
+
+</sc-if>
+<sc-if value="{{ needsText }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="os-script" style="font-weight: 600">Texte à lire</label>
+<textarea id="os-script" rows="5" value="{{ script }}" onChange="{{ setScript }}" placeholder="Écris exactement ce que la voix doit dire." style="box-sizing: border-box; width: 100%; resize: vertical; border: 2px solid var(--edge); border-radius: 8px; padding: 12px; background: var(--field); line-height: 1.45"></textarea>
+</div>
+
+</sc-if>
+<sc-if value="{{ audioErr }}" hint-placeholder-val="{{ false }}">
+<span role="alert" style="color: var(--danger); font-weight: 600">Écris le texte que la voix doit lire.</span>
+</sc-if>
+<sc-if value="{{ needsVoice }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px"><span id="avo" style="font-weight: 600">Voix</span>
+<div role="group" aria-labelledby="avo" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><sc-for list="{{ voices }}" as="v" hint-placeholder-count="4"><button type="button" onClick="{{ v.pick }}" aria-pressed="{{ v.on }}" style="border: 0; border-radius: 8px; padding: 10px 14px; text-align: left; background: {{ v.bg }}"><strong style="font-weight: 600">{{ v.label }}</strong><br><span style="font-size: 14px">{{ v.text }}</span></button></sc-for></div></div>
+</sc-if>
+<sc-if value="{{ needsText }}" hint-placeholder-val="{{ true }}">
+<div style="flex: none; display: flex; flex-direction: column; gap: 8px">
+<span id="art" style="font-weight: 600">Rythme</span>
+<div role="group" aria-labelledby="art" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ rates }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+
+</sc-if>
+<sc-if value="{{ isDub }}" hint-placeholder-val="{{ false }}">
+<div style="flex: none; display: flex; flex-direction: column; gap: 8px">
+<span id="ala" style="font-weight: 600">Langue</span>
+<div role="group" aria-labelledby="ala" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ langs }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+<div style="flex: none; display: flex; flex-direction: column; gap: 8px">
+<span id="ali" style="font-weight: 600">Ajuster les lèvres</span>
+<div role="group" aria-labelledby="ali" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ lips }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+
+</sc-if>
+<sc-if value="{{ isFoley }}" hint-placeholder-val="{{ false }}">
+<div style="flex: none; display: flex; flex-direction: column; gap: 8px">
+<span id="aki" style="font-weight: 600">Tu veux ajouter</span>
+<div role="group" aria-labelledby="aki" style="display: flex; background: var(--bg); border-radius: 8px; padding: 4px">
+<sc-for list="{{ foleyKinds }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="flex: 1; border: 0; border-radius: 6px; min-height: 44px; padding: 0 6px; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for>
+</div>
+</div>
+<div role="group" aria-label="Choix du son" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><sc-for list="{{ presets }}" as="q" hint-placeholder-count="4"><button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="border: 0; border-radius: 8px; min-height: 48px; padding: 0 14px; text-align: left; font-weight: 600; background: {{ q.bg }}">{{ q.label }}</button></sc-for></div>
+
+</sc-if>
+<button type="button" onClick="{{ generateSound }}" style="margin-top: auto; border: 0; border-radius: 8px; min-height: 60px; font-weight: 600; font-size: 18px; background: #F2B01E; color: #0F2A33">{{ audioGenLabel }}</button>
+</aside>
+</main>
+</sc-if>
+
+<sc-if value="{{ isIdeas }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; padding: 40px 24px 32px; display: flex; flex-direction: column; gap: 44px">
+<div style="display: flex; flex-wrap: wrap; gap: 32px 48px; align-items: flex-start">
+<div style="flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: clamp(34px, 5vw, 56px); line-height: 1.05; font-weight: 700">Quel plan veux-tu tourner ?</h1>
+<label for="os-start" style="font-size: 17px">Raconte la scène en une phrase. Tu régleras l'image et la caméra juste après.</label>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<textarea id="os-start" rows="2" value="{{ startText }}" onChange="{{ setStart }}" placeholder="Exemple : un enfant lance un cerf-volant sur la plage de Yoff." style="flex: 1 1 340px; min-width: 0; box-sizing: border-box; resize: vertical; border: 2px solid var(--edge); border-radius: 8px; padding: 14px; background: var(--field); font-size: 17px; line-height: 1.4"></textarea>
+<button type="button" onClick="{{ goCreateImage }}" style="border: 0; border-radius: 8px; min-height: 52px; padding: 0 22px; font-weight: 600; font-size: 17px; background: #F2B01E; color: #0F2A33">Préparer ce plan</button>
+</div>
+</div>
+<div style="flex: 2 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px">Reprendre un plan</h2>
+<sc-for list="{{ recents }}" as="z" hint-placeholder-count="3">
+<button type="button" onClick="{{ z.open }}" style="border: 0; border-radius: 6px; padding: 0; overflow: hidden; background: var(--panel); display: flex; align-items: center; gap: 14px; text-align: left; height: 72px"><img src="{{ z.src }}" alt="" style="width: 128px; height: 72px; object-fit: cover; display: block; flex: none; filter: {{ z.filter }}"><span style="min-width: 0"><strong style="font-weight: 600; font-size: 16px">{{ z.title }}</strong><br><span style="color: var(--muted)">{{ z.created }}, {{ z.dur }} s</span></span></button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; line-height: 1.1">Ou pars d'une idée</h2>
+<div role="group" aria-label="Filtrer par thème" style="display: flex; flex-wrap: wrap; background: var(--panel); border-radius: 8px; padding: 4px">
+<sc-for list="{{ themes }}" as="f" hint-placeholder-count="4"><button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="border: 0; border-radius: 6px; min-height: 44px; padding: 0 16px; font-weight: 600; background: {{ f.bg }}">{{ f.label }}</button></sc-for>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 24px">
+<sc-for list="{{ ideas }}" as="i" hint-placeholder-count="6">
+<article style="display: flex; flex-wrap: wrap; background: var(--panel); border-radius: 6px; overflow: hidden">
+<div style="flex: 1 1 260px; min-height: 220px; overflow: hidden; position: relative"><img src="{{ i.src }}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></div>
+<div style="flex: 1 1 260px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 21px; line-height: 1.2">{{ i.title }}</h3>
+<p style="margin: 0">{{ i.text }}</p>
+<span style="color: var(--muted)">{{ i.meta }}</span>
+<button type="button" onClick="{{ i.use }}" style="margin-top: auto; align-self: flex-start; border: 2px solid var(--ink); border-radius: 8px; min-height: 44px; padding: 0 16px; font-weight: 600; background: transparent">Utiliser cette idée</button>
+</div>
+</article>
+</sc-for>
+</div>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ isLibrary }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; padding: 32px 24px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 38px; line-height: 1.1">Mes plans</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<label style="position: relative; display: flex; align-items: center; border-radius: 8px; min-height: 52px; padding: 0 18px; font-weight: 600; background: #F2B01E; color: #0F2A33">Importer une vidéo<input type="file" accept="video/*" onChange="{{ importClip }}" aria-label="Importer une vidéo dans mes plans" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer"></label>
+<div role="group" aria-label="Affichage" style="display: flex; background: var(--panel); border-radius: 8px; padding: 4px"><sc-for list="{{ views }}" as="f" hint-placeholder-count="2"><button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="border: 0; border-radius: 6px; min-height: 44px; padding: 0 16px; font-weight: 600; background: {{ f.bg }}">{{ f.label }}</button></sc-for></div>
+<div role="group" aria-label="Filtrer par format" style="display: flex; background: var(--panel); border-radius: 8px; padding: 4px">
+<sc-for list="{{ filters }}" as="f" hint-placeholder-count="4"><button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="border: 0; border-radius: 6px; min-height: 44px; padding: 0 16px; font-weight: 600; background: {{ f.bg }}">{{ f.label }}</button></sc-for>
+</div>
+</div>
+</div>
+<sc-if value="{{ noClips }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 48px 0"><p style="margin: 0; font-size: 20px">Aucun plan ne correspond à ce filtre.</p><button type="button" onClick="{{ goCreate }}" style="border: 0; border-radius: 8px; min-height: 52px; padding: 0 24px; font-weight: 600; background: #F2B01E; color: #0F2A33">Créer un plan</button></div>
+</sc-if>
+<sc-if value="{{ isGrid }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 28px 20px">
+<sc-if value="{{ pending }}" hint-placeholder-val="{{ false }}">
+<article style="display: flex; flex-direction: column; gap: 10px">
+<div style="position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--stage)"><img src="{{ pendingSrc }}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(.45)"><img src="{{ pendingSrc }}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; clip-path: {{ reveal }}"><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: {{ pct }}; width: 4px; background: #F2B01E"></div></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><div style="min-width: 0"><h2 style="margin: 0; font-size: 17px; font-weight: 600">{{ stepLabel }}</h2><span style="color: var(--muted)">{{ pct }} terminé</span></div><button type="button" onClick="{{ follow }}" style="flex: none; border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--panel)">Suivre</button></div>
+</article>
+</sc-if>
+<sc-for list="{{ library }}" as="l" hint-placeholder-count="6">
+<article style="display: flex; flex-direction: column; gap: 10px">
+<button type="button" onClick="{{ l.open }}" aria-label="{{ l.openLabel }}" style="border: 0; padding: 0; background: var(--stage); border-radius: 6px; overflow: hidden; aspect-ratio: 16 / 9; display: flex; justify-content: center"><img src="{{ l.src }}" alt="" style="height: 100%; aspect-ratio: {{ l.frame }}; max-width: 100%; object-fit: cover; display: block; filter: {{ l.filter }}"></button>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<div style="min-width: 0"><h2 style="margin: 0; font-size: 17px; font-weight: 600">{{ l.title }}</h2><span style="color: var(--muted)">{{ l.meta }}</span></div>
+<button type="button" onClick="{{ l.add }}" style="flex: none; border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--panel)">Ajouter au montage</button>
+</div>
+</article>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isList }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{ pending }}" hint-placeholder-val="{{ false }}">
+<div style="background: var(--panel); border-radius: 6px; padding: 14px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px"><strong style="font-weight: 600">{{ stepLabel }}, {{ pct }} terminé</strong><button type="button" onClick="{{ follow }}" style="border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--bg)">Suivre</button></div>
+</sc-if>
+<sc-for list="{{ library }}" as="l" hint-placeholder-count="6">
+<article style="background: var(--panel); border-radius: 6px; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-right: 16px">
+<button type="button" onClick="{{ l.open }}" aria-label="{{ l.openLabel }}" style="flex: none; border: 0; padding: 0; width: 200px; height: 112px; background: var(--stage); display: flex; justify-content: center"><img src="{{ l.src }}" alt="" style="height: 100%; aspect-ratio: {{ l.frame }}; max-width: 100%; object-fit: cover; display: block; filter: {{ l.filter }}"></button>
+<div style="flex: 1 1 300px; min-width: 0; padding: 4px 0 4px 4px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">{{ l.title }}</h2><p style="margin: 2px 0">{{ l.prompt }}</p><span style="color: var(--muted)">{{ l.meta }}, {{ l.created }}</span></div>
+<button type="button" onClick="{{ l.add }}" style="flex: none; margin: 0 0 8px 4px; border: 0; border-radius: 8px; min-height: 44px; padding: 0 14px; font-weight: 600; background: var(--bg)">Ajouter au montage</button>
+</article>
+</sc-for>
+</div>
+</sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 48px); box-sizing: border-box; background: var(--ink); color: var(--panel); border-radius: 8px; padding: 14px 20px; font-weight: 600">{{ toast }}</div>
+</sc-if>
+</div>
+</template>
+<script src="runtime.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
