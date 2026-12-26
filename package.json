@@ -9,11 +9,13 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@ai-sdk/replicate": "^3.0.102",
     "@base-ui/react": "^1.10.0",
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",
     "@fontsource-variable/instrument-sans": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.0",
     "@fontsource-variable/space-grotesk": "^6.0.0",
+    "ai": "^7.1.20",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.96.0",
