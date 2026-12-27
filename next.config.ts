@@ -1,4 +1,4 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
     // Le navigateur doit savoir si les vraies vidéos sont ouvertes sur le site publié : voir lib/seedance.ts.
     NEXT_PUBLIC_REAL_VIDEO: process.env.OPENSTUDIO_PUBLIC ?? "",
   },
+  redirects: async () => [
+    // L’adresse de la première version, retirée, mène à l’accueil.
+    { source: "/ancien/:path*", destination: "/", permanent: false },
+    // Certains navigateurs et robots ne cherchent l’icône qu’à cette adresse.
+    { source: "/favicon.ico", destination: "/icon.svg", permanent: false },
+  ],
   turbopack: {
     rules: {
       "*.css": {
@@ -17,6 +23,6 @@ const nextConfig: NextConfig = {
       },
     },
   },
-};
+}
 
-export default nextConfig;
+export default nextConfig
