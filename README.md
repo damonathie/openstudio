@@ -51,9 +51,14 @@ Une vraie vidéo demande un compte, et chacun ne récupère que les siennes : `l
 chaque route. La démonstration reste ouverte à tous. Pour écrire les deux clés dans `.env.local` :
 `npx -y clerk@latest auth login`, `npx -y clerk@latest link --app <identifiant>`, puis `npx -y clerk@latest env pull`.
 
-Chaque compte peut lancer 20 vidéos par 24 heures ; `OPENSTUDIO_QUOTA` change cette limite. Sur un site publié, la
-génération payante reste coupée. Avant `OPENSTUDIO_PUBLIC=oui`, passe Clerk en « Invite-only » (page Access mode) : le quota
-vaut par compte, et n'importe qui pourrait sinon en créer plusieurs.
+Chaque compte peut lancer 20 vidéos par 24 heures ; `OPENSTUDIO_QUOTA` change cette limite.
+
+### Site publié
+
+Il ne propose que les modèles de démonstration. `OPENSTUDIO_PUBLIC=oui`, suivi d'un nouveau déploiement, y ouvre les vrais
+modèles payés par Vercel ; ceux de Higgsfield restent réservés au PC connecté. Avant cela : déploie la tâche avec
+`npx trigger.dev@latest deploy`, mets les clés de production chez Trigger.dev et chez l'hébergeur, et vérifie que Clerk est en
+« Invite-only » (page Access mode), car le quota vaut par compte.
 
 La première version, fonctionnelle, reste disponible à l'adresse `/ancien`. Les sections suivantes la décrivent.
 
