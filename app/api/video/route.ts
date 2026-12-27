@@ -1,7 +1,7 @@
 import { tasks } from "@trigger.dev/sdk"
 
 import { resolutionsOf, seedanceModel, type VideoJob, type VideoRequest } from "@/lib/seedance"
-import { fail, failFromTrigger, missingVercelKey, refuse } from "@/lib/server/video-api"
+import { authorize, fail, failFromTrigger, missingVercelKey, ownerTag } from "@/lib/server/video-api"
 import { DURATIONS, RATIOS } from "@/lib/studio"
 import type { generateVideo } from "@/src/trigger/generate-video"
 
@@ -31,8 +31,8 @@ function read(body: Partial<VideoRequest> | null): VideoRequest | string {
 
 // Confie la génération à la tâche de fond src/trigger/generate-video.ts, et répond aussitôt.
 export async function POST(request: Request) {
-  const refusal = refuse(request)
-  if (refusal) return refusal
+  const access = await authorize(request)
+  if ("refusal" in access) return access.refusal
   const settings = read(await request.json().catch(() => null))
   if (typeof settings === "string") return fail(settings, 400)
   if (seedanceModel(settings.model)?.via === "vercel") {
@@ -43,6 +43,7 @@ export async function POST(request: Request) {
     const run = await tasks.trigger<typeof generateVideo>("generate-video", settings, {
       // Si l’envoi est retenté après une coupure, une seule vidéo est créée et payée.
       idempotencyKey: crypto.randomUUID(),
+      tags: ownerTag(access.user),
     })
     return Response.json({ run: run.id } satisfies VideoJob)
   } catch (error) {

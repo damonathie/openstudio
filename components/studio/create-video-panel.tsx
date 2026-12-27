@@ -1,5 +1,6 @@
 "use client"
 
+import { useClerk } from "@clerk/nextjs"
 import {
   BoxIcon,
   ClockIcon,
@@ -76,6 +77,7 @@ const TOGGLE =
 
 export function CreateVideoPanel() {
   const router = useRouter()
+  const clerk = useClerk()
   const form = useVideoStore((state) => state.form)
   const error = useVideoStore((state) => state.error)
   const preset = presetById(form.presetId)
@@ -200,6 +202,9 @@ export function CreateVideoPanel() {
       <GenerateButton
         busy={busy}
         onGenerate={async () => {
+          // La démonstration reste ouverte à tous ; une vraie vidéo demande un compte.
+          const complete = Boolean(form.prompt.trim() || form.start)
+          if (real && complete && clerk.loaded && !clerk.isSignedIn) return clerk.openSignIn()
           setBusy(true)
           const started = await generate()
           setBusy(false)

@@ -2,7 +2,7 @@ import { runs } from "@trigger.dev/sdk"
 
 import { seedanceModel, type VideoJob } from "@/lib/seedance"
 import { vercelFile } from "@/lib/server/vercel"
-import { fail, failFromTrigger, refuse } from "@/lib/server/video-api"
+import { authorize, fail, failFromTrigger, ownerTag } from "@/lib/server/video-api"
 import type { generateVideo } from "@/src/trigger/generate-video"
 
 type Output = NonNullable<Awaited<ReturnType<typeof runs.retrieve<typeof generateVideo>>>["output"]>
@@ -26,8 +26,8 @@ async function sendVideo({ url, model, operation }: Output, signal: AbortSignal)
 
 // Où en est la tâche ? Répond { status: "pending" }, une erreur, ou directement le fichier vidéo.
 export async function POST(request: Request) {
-  const refusal = refuse(request)
-  if (refusal) return refusal
+  const access = await authorize(request)
+  if ("refusal" in access) return access.refusal
   const job = (await request.json().catch(() => null)) as Partial<VideoJob> | null
   if (!job?.run) {
     return over("Cette vidéo a été lancée avant le passage à Trigger.dev : retrouve-la chez le fournisseur.")
@@ -37,6 +37,10 @@ export async function POST(request: Request) {
   try {
     const run = await runs.retrieve<typeof generateVideo>(job.run)
     if (run.taskIdentifier !== "generate-video") return fail("Demande illisible.", 400)
+    if (!run.tags.includes(ownerTag(access.user))) {
+      // Pas définitif : l’auteur peut revenir avec son propre compte.
+      return fail("Cette vidéo appartient à un autre compte.", 403)
+    }
     switch (run.status) {
       case "COMPLETED":
         return run.output

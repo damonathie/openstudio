@@ -1,3 +1,5 @@
+import { auth } from "@clerk/nextjs/server"
+
 // Garde-fous communs aux routes de génération vidéo. À n’importer que côté serveur.
 
 export const fail = (message: string, status: number) => Response.json({ error: message }, { status })
@@ -5,15 +7,24 @@ export const fail = (message: string, status: number) => Response.json({ error: 
 // « remplace-moi » est la valeur d’exemple du fichier .env.local.
 const filled = (value: string | undefined) => Boolean(value) && value !== "remplace-moi"
 
-// Chaque vidéo est payante : la route n’est ouverte à personne d’autre par défaut.
-export function refuse(request: Request): Response | null {
+// Chaque vidéo est payante : il faut être connecté. Renvoie l’utilisateur, ou le refus à transmettre.
+export async function authorize(request: Request): Promise<{ user: string } | { refusal: Response }> {
+  const refusal = refuse(request)
+  if (refusal) return { refusal }
+  const { isAuthenticated, userId } = await auth()
+  if (!isAuthenticated) return { refusal: fail("Connecte-toi pour créer de vraies vidéos.", 401) }
+  return { user: userId }
+}
+
+// Étiquette posée sur chaque tâche : seul son auteur peut en récupérer la vidéo.
+export const ownerTag = (user: string) => `user:${user}`
+
+// Sans quota par personne, un site publié reste fermé même aux comptes connectés, sauf choix explicite.
+function refuse(request: Request): Response | null {
   const site = request.headers.get("sec-fetch-site")
   if (site && site !== "same-origin") return fail("Demande refusée.", 403)
   if (process.env.NODE_ENV === "production" && process.env.OPENSTUDIO_PUBLIC !== "oui") {
-    return fail(
-      "La génération payante est coupée sur le site publié : protège d’abord l’accès (voir le README).",
-      403
-    )
+    return fail("La génération payante est coupée sur le site publié (voir le README).", 403)
   }
   if (!filled(process.env.TRIGGER_SECRET_KEY)) {
     return fail(

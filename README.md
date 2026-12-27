@@ -45,8 +45,14 @@ leurs tarifs sont dans `lib/seedance.ts`. Deux façons de payer :
 - **Crédit Vercel AI Gateway**, avec l'AI SDK. Copie `.env.example` sous le nom `.env.local` (jamais envoyé sur GitHub)
   et remplis-le.
 
-Sur un site publié, ces routes sont coupées : n'importe quel visiteur pourrait dépenser ton crédit. Ajoute d'abord une
-connexion, puis `OPENSTUDIO_PUBLIC=oui`.
+### Comptes (Clerk)
+
+Une vraie vidéo demande un compte, et chacun ne récupère que les siennes : `lib/server/video-api.ts` le vérifie dans
+chaque route. La démonstration reste ouverte à tous. Pour écrire les deux clés dans `.env.local` :
+`npx -y clerk@latest auth login`, `npx -y clerk@latest link --app <identifiant>`, puis `npx -y clerk@latest env pull`.
+
+Sur un site publié, la génération payante reste coupée. Avant `OPENSTUDIO_PUBLIC=oui` : passe Clerk en « Invite-only »
+(page Access mode), sinon n'importe qui peut créer un compte, et ajoute un quota par personne.
 
 La première version, fonctionnelle, reste disponible à l'adresse `/ancien`. Les sections suivantes la décrivent.
 
