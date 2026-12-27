@@ -43,18 +43,28 @@ const SEEDANCE_MODELS: Record<string, SeedanceModel> = {
   },
 }
 
-export const SEEDANCE_NAMES = Object.keys(SEEDANCE_MODELS)
-export const SEEDANCE = SEEDANCE_NAMES[0]
+// Un site publié ne propose que la démonstration, sauf avec OPENSTUDIO_PUBLIC=oui (voir next.config.ts). Même alors,
+// les modèles Higgsfield n’y sont pas : leur outil n’existe que sur le PC connecté.
+const PUBLISHED = process.env.NODE_ENV === "production"
+const isOffered = ({ via }: SeedanceModel) =>
+  !PUBLISHED || (process.env.NEXT_PUBLIC_REAL_VIDEO === "oui" && via === "vercel")
+
+export const SEEDANCE_NAMES = Object.keys(SEEDANCE_MODELS).filter((name) => isOffered(SEEDANCE_MODELS[name]))
+// Sans vrai modèle, le premier modèle de démonstration de studio.ts.
+export const DEFAULT_MODEL = SEEDANCE_NAMES[0] ?? "Aurora 2.0"
 
 export const seedanceModel = (name: string): SeedanceModel | undefined =>
   Object.hasOwn(SEEDANCE_MODELS, name) ? SEEDANCE_MODELS[name] : undefined
 
-// Un modèle retiré, encore cité par un ancien enregistrement, laisse la place au modèle par défaut.
+// Un modèle retiré ou non proposé ici, encore cité par un enregistrement, laisse la place au modèle par défaut.
 const RETIRED = ["Seedance 2.6 Flash · Higgsfield"]
+const isMissing = (name: string) =>
+  RETIRED.includes(name) || (seedanceModel(name) !== undefined && !SEEDANCE_NAMES.includes(name))
+
 export function withCurrentModel<T extends Pick<VideoSettings, "model" | "resolution">>(settings: T): T {
-  if (!RETIRED.includes(settings.model)) return settings
-  const resolution = resolutionsOf(SEEDANCE).includes(settings.resolution) ? settings.resolution : "720p"
-  return { ...settings, model: SEEDANCE, resolution }
+  if (!isMissing(settings.model)) return settings
+  const resolution = resolutionsOf(DEFAULT_MODEL).includes(settings.resolution) ? settings.resolution : "720p"
+  return { ...settings, model: DEFAULT_MODEL, resolution }
 }
 
 export const resolutionsOf = (name: string) => Object.keys(seedanceModel(name)?.prices ?? {})

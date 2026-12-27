@@ -6,7 +6,7 @@ import { EDIT_TOOLS, type EditTool } from "./edit-tools"
 import { notify } from "./notice"
 import { closeRequest, requestIdFor } from "./request-id"
 import {
-  SEEDANCE,
+  DEFAULT_MODEL,
   seedanceModel,
   withCurrentModel,
   type VideoJob,
@@ -79,7 +79,7 @@ const store = createCreationStore<VideoForm, Video>({
   emptyForm: {
     prompt: "",
     presetId: "general",
-    model: SEEDANCE,
+    model: DEFAULT_MODEL,
     duration: 5,
     ratio: "16:9",
     resolution: "720p",

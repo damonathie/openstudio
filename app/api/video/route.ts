@@ -2,6 +2,7 @@ import { tasks } from "@trigger.dev/sdk"
 
 import {
   resolutionsOf,
+  SEEDANCE_NAMES,
   seedanceModel,
   type VideoJob,
   type VideoPost,
@@ -38,7 +39,7 @@ function read(body: Partial<VideoRequest> | null): VideoRequest | string {
   if (!isImage(start) || !isImage(end)) return "Image illisible ou trop lourde."
   if (!prompt && !start) return "Décris ta vidéo ou ajoute une image de début."
   if (end && !start) return "Ajoute aussi une image de début : Seedance va de l’une à l’autre."
-  if (!model || !seedanceModel(model)) return "Modèle inconnu."
+  if (!model || !SEEDANCE_NAMES.includes(model)) return "Modèle inconnu."
   if (!ratio || !RATIOS.includes(ratio)) return "Format inconnu."
   if (!resolution || !resolutionsOf(model).includes(resolution)) return "Résolution inconnue."
   if (!duration || !DURATIONS.includes(duration)) return "Durée inconnue."
