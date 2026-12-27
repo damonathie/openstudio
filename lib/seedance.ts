@@ -45,8 +45,7 @@ const SEEDANCE_MODELS: Record<string, SeedanceModel> = {
 export const SEEDANCE_NAMES = Object.keys(SEEDANCE_MODELS)
 export const SEEDANCE = SEEDANCE_NAMES[0]
 
-// Les générations lancées avant le choix du modèle venaient toutes de Seedance 2.5 chez Vercel.
-export const seedanceModel = (name = "Seedance 2.5"): SeedanceModel | undefined =>
+export const seedanceModel = (name: string): SeedanceModel | undefined =>
   Object.hasOwn(SEEDANCE_MODELS, name) ? SEEDANCE_MODELS[name] : undefined
 
 export const resolutionsOf = (name: string) => Object.keys(seedanceModel(name)?.prices ?? {})
@@ -88,5 +87,5 @@ export type VideoRequest = {
   end: string
 }
 
-// operation : référence de la génération, rendue par l’AI SDK. inputs : images déposées le temps du calcul.
-export type VideoJob = { model?: string; operation: unknown; inputs: string[] }
+// La tâche de fond qui crée la vidéo, chez Trigger.dev.
+export type VideoJob = { run: string }

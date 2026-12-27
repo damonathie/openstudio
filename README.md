@@ -30,15 +30,18 @@ demandent une IA (`ai` dans `lib/edit-tools.ts`) sont simulés.
 ### Tâches de fond (Trigger.dev)
 
 `trigger.config.ts` relie le projet à Trigger.dev ; les tâches sont dans `src/trigger`. Dans un second terminal, à côté de
-`npm run dev` : `npx trigger.dev@latest login` une seule fois, puis `npx trigger.dev@latest dev`. Node.js 22.22 ou plus récent.
+`npm run dev`, tant que tu crées des vidéos : `npx trigger.dev@latest login` une seule fois,
+puis `npx trigger.dev@latest dev`. Node.js 22.22 ou plus récent.
 
 ### Seedance (vraies vidéos)
 
-`app/api/video` lance la génération, `app/api/video/status` la suit et renvoie le fichier, qui est ensuite gardé dans le
-navigateur. Les modèles et leurs tarifs sont dans `lib/seedance.ts`. Deux façons de payer :
+La tâche de fond `src/trigger/generate-video.ts` lance la génération, la suit et efface les images de départ. Elle n'est
+jamais relancée automatiquement, pour ne pas payer deux fois. `app/api/video` la déclenche ; `app/api/video/status` donne
+des nouvelles, puis le fichier, gardé dans le navigateur. Il faut `TRIGGER_SECRET_KEY` dans `.env.local`. Les modèles et
+leurs tarifs sont dans `lib/seedance.ts`. Deux façons de payer :
 
-- **Crédits d'un forfait Higgsfield** (modèles « · Higgsfield »), pour un usage personnel sur ce PC. Aucune clé :
-  `npm install -g @higgsfield/cli`, puis `higgsfield auth login`. Voir `lib/server/higgsfield.ts`.
+- **Crédits d'un forfait Higgsfield** (modèles « · Higgsfield »), pour un usage personnel : la tâche doit tourner sur
+  ce PC, avec `trigger.dev dev`. Aucune clé : `npm install -g @higgsfield/cli`, puis `higgsfield auth login`. Voir `lib/server/higgsfield.ts`.
 - **Crédit Vercel AI Gateway**, avec l'AI SDK. Copie `.env.example` sous le nom `.env.local` (jamais envoyé sur GitHub)
   et remplis-le.
 

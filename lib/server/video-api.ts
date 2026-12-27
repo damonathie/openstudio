@@ -1,16 +1,9 @@
-import { RetryError } from "ai"
-
-// Outils communs aux routes de génération vidéo. À n’importer que côté serveur.
-
-// Dossier des images de départ dans Vercel Blob.
-export const INPUT_FOLDER = "openstudio/images-de-depart/"
+// Garde-fous communs aux routes de génération vidéo. À n’importer que côté serveur.
 
 export const fail = (message: string, status: number) => Response.json({ error: message }, { status })
 
-// Joindre Vercel demande une clé.
 // « remplace-moi » est la valeur d’exemple du fichier .env.local.
-const key = process.env.AI_GATEWAY_API_KEY
-const hasKey = Boolean(key) && key !== "remplace-moi"
+const filled = (value: string | undefined) => Boolean(value) && value !== "remplace-moi"
 
 // Chaque vidéo est payante : la route n’est ouverte à personne d’autre par défaut.
 export function refuse(request: Request): Response | null {
@@ -22,42 +15,38 @@ export function refuse(request: Request): Response | null {
       403
     )
   }
-  return null
-}
-
-export function missingKey(): Response | null {
-  if (!hasKey && !process.env.VERCEL_OIDC_TOKEN && !process.env.VERCEL) {
+  if (!filled(process.env.TRIGGER_SECRET_KEY)) {
     return fail(
-      "Clé manquante : remplis AI_GATEWAY_API_KEY dans le fichier .env.local, puis relance le site.",
+      "Clé manquante : remplis TRIGGER_SECRET_KEY dans le fichier .env.local, puis relance le site.",
       503
     )
   }
   return null
 }
 
-// Traduit les refus du fournisseur en phrases utiles. Le détail reste dans le terminal.
-export function explain(message: string, status?: number) {
-  if (/real person/i.test(message)) return "Seedance refuse les images où l’on reconnaît une vraie personne."
-  if (/sensitive|policy|moderation|copyright/i.test(message)) {
-    return "Seedance a refusé cette demande : reformule la description ou change d’image."
+// Les modèles par Vercel ont besoin de leurs propres clés.
+export function missingVercelKey(withImages: boolean): Response | null {
+  if (!filled(process.env.AI_GATEWAY_API_KEY) && !process.env.VERCEL_OIDC_TOKEN && !process.env.VERCEL) {
+    return fail(
+      "Clé manquante : remplis AI_GATEWAY_API_KEY dans le fichier .env.local, puis relance le site.",
+      503
+    )
   }
-  if (status === 401) return "La clé AI Gateway est refusée : vérifie-la dans .env.local."
-  if (/add a credit card/i.test(message)) {
-    return "Vercel demande une carte bancaire : ajoute-la et achète du crédit, ou choisis un modèle « · Higgsfield »."
+  if (withImages && !process.env.BLOB_READ_WRITE_TOKEN) {
+    return fail(
+      "Pour partir d’une image, ajoute aussi BLOB_READ_WRITE_TOKEN dans .env.local. Sans image, une description suffit.",
+      503
+    )
   }
-  if (status === 402 || /insufficient|credit|payment|billing/i.test(message)) {
-    return "Crédit insuffisant sur Vercel AI Gateway : recharge ton compte pour générer des vidéos."
-  }
-  if (status === 429) return "Trop de demandes à la fois : attends une minute."
-  return "La génération a échoué chez Seedance. Réessaie dans un instant."
+  return null
 }
 
-export function failFrom(error: unknown) {
-  console.error("[vidéo]", error)
-  // Après plusieurs essais, l’AI SDK enveloppe la dernière erreur.
-  const cause = RetryError.isInstance(error) ? error.lastError : error
-  const message = cause instanceof Error ? cause.message : String(cause)
-  const code = cause instanceof Error && "statusCode" in cause ? cause.statusCode : undefined
-  const status = typeof code === "number" ? code : undefined
-  return fail(explain(message, status), status && status >= 400 && status < 500 ? status : 502)
+export function failFromTrigger(error: unknown) {
+  console.error("[trigger.dev]", error)
+  const status = error instanceof Error && "status" in error ? error.status : undefined
+  if (status === 401 || status === 403) {
+    return fail("La clé Trigger.dev est refusée : vérifie TRIGGER_SECRET_KEY dans .env.local.", 502)
+  }
+  if (status === 404) return fail("Trigger.dev ne connaît plus cette génération.", 422)
+  return fail("Trigger.dev ne répond pas : réessaie dans un instant.", 502)
 }

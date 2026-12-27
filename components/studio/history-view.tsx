@@ -73,9 +73,11 @@ function GeneratingTile({ video, now, compact }: { video: Video; now: number; co
           </svg>
           <h2 className="title-caps mt-6 text-lg">Ta vidéo est en cours de création</h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            {video.job
-              ? "Compte quelques minutes. Tu peux continuer à créer, ou fermer la page et revenir."
-              : "Quelques secondes suffisent. Tu peux continuer à créer."}
+            {video.waiting && now - video.createdAt > 15_000
+              ? "En attente de Trigger.dev : lance npx trigger.dev@latest dev dans un second terminal."
+              : video.job
+                ? "Compte quelques minutes. Tu peux continuer à créer, ou fermer la page et revenir."
+                : "Quelques secondes suffisent. Tu peux continuer à créer."}
           </p>
         </>
       )}

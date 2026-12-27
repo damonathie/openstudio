@@ -37,8 +37,9 @@ export type Video = VideoSettings &
     scene?: string
     // Présent si la vidéo vient de « Modifier ».
     edit?: Edit
-    // Génération en cours chez Seedance, puis le fichier obtenu et sa vignette.
+    // Tâche de fond en cours (waiting : pas encore démarrée), puis le fichier obtenu et sa vignette.
     job?: VideoJob
+    waiting?: boolean
     clip?: Clip
     poster?: string
   }
@@ -166,7 +167,6 @@ async function ask(url: string, body: unknown): Promise<Answer> {
 }
 
 const CHECK_EVERY = 5_000
-const GIVE_UP_AFTER = 60 * 60_000
 let watcher: ReturnType<typeof setTimeout> | undefined
 
 // Demande des nouvelles des générations en cours, même après un rechargement de la page.
@@ -184,24 +184,27 @@ async function checkSeedance() {
 async function check(video: Video) {
   const answer = await ask("/api/video/status", video.job)
   if ("error" in answer) {
-    // Une coupure passagère ne fait pas perdre une vidéo déjà payée.
+    // Une coupure passagère ne compte pas : seule la tâche sait si la génération a échoué.
     if (answer.final) store.update(video.id, { failed: answer.error })
-    else if (Date.now() - video.createdAt > GIVE_UP_AFTER) {
-      store.update(video.id, { failed: `Sans nouvelles de Seedance. ${answer.error}` })
-    }
     return
   }
-  if (answer.response.headers.get("content-type")?.includes("json")) return
+  if (answer.response.headers.get("content-type")?.includes("json")) {
+    const { waiting = false } = (await answer.response.json()) as { waiting?: boolean }
+    if (waiting !== Boolean(video.waiting)) store.update(video.id, { waiting })
+    return
+  }
   try {
     const file = await answer.response.blob()
     const clip = await readClip(new File([file], `${video.id}.mp4`, { type: file.type }))
     if (!clip) return store.update(video.id, { failed: "La vidéo reçue est illisible." })
     // Même identifiant dans tous les onglets : le fichier n’est gardé qu’une fois.
     const kept = { ...clip, id: video.id }
+    const poster = await firstFrame(file, asIs(kept)).catch(() => undefined)
+    // Sans attente entre les deux : un enregistrement entre-temps effacerait un fichier que rien ne cite encore.
     store.addFile(video.id, file)
     store.update(video.id, {
       clip: kept,
-      poster: await firstFrame(file, asIs(kept)).catch(() => undefined),
+      poster,
       ratio: outputRatio(asIs(kept)),
       readyAt: Date.now(),
     })
