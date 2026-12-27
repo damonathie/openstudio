@@ -10,8 +10,9 @@ import {
   seedanceModel,
   withCurrentModel,
   type VideoJob,
+  type VideoList,
   type VideoPost,
-  type VideoRequest,
+  type VideoRecord,
 } from "./seedance"
 import { GRADIENTS, presetById } from "./studio"
 
@@ -45,9 +46,11 @@ export type Video = VideoSettings &
     scene?: string
     // Présent si la vidéo vient de « Modifier ».
     edit?: Edit
-    // Tâche de fond en cours (waiting : pas encore démarrée), puis le fichier obtenu et sa vignette.
+    // Une vraie vidéo est gardée dans le compte ; ce navigateur en a une copie (clip) et sa vignette.
+    // waiting : la tâche de fond n’a pas démarré. arriving : prête, la copie est en route.
     job?: VideoJob
     waiting?: boolean
+    arriving?: boolean
     // Suivi en pause, avec son explication : la vidéo appartient à un autre compte.
     paused?: string
     clip?: Clip
@@ -94,14 +97,14 @@ const store = createCreationStore<VideoForm, Video>({
   examples: [EXAMPLE],
   generationMs: 12_000,
   readyNotice: (count) => (count > 1 ? "Tes vidéos sont prêtes" : "Ta vidéo est prête"),
-  onLoad: () => resumePaused(),
+  onLoad: () => syncOnLoad(),
   repair: withCurrentModel,
   filesOf: ({ clip }, items) =>
     [clip, ...items.map((item) => item.edit?.clip ?? item.clip)].flatMap((file) => file?.id ?? []),
 })
 
 export const useVideoStore = store.useStore
-export const { updateForm, toggleFavorite, remove: removeVideo, getFile: getClipFile } = store
+export const { updateForm, getFile: getClipFile } = store
 
 const settingsOf = ({
   prompt,
@@ -139,11 +142,10 @@ export async function generate(): Promise<"started" | "refused" | "signed-out"> 
     store.add([{ ...form, prompt }])
     return "started"
   }
-  const effect = presetById(form.presetId)
-  const request: VideoRequest = {
+  const request: Omit<VideoPost, "requestId"> = {
     model: form.model,
-    prompt:
-      effect.id === "general" ? prompt : `${prompt}\nEffet visuel et mouvement de caméra : ${effect.name}.`,
+    prompt,
+    presetId: form.presetId,
     ratio: form.ratio,
     resolution: form.resolution,
     duration: form.duration,
@@ -152,28 +154,33 @@ export async function generate(): Promise<"started" | "refused" | "signed-out"> 
     end: form.end,
   }
   const requestId = await requestIdFor(request)
-  const answer = await ask("/api/video", { ...request, requestId } satisfies VideoPost)
-  // Sans réponse claire, le numéro est gardé : la vidéo est peut-être déjà lancée.
-  if (!("error" in answer) || (answer.status >= 400 && answer.status < 500)) closeRequest()
-  if ("error" in answer) {
-    store.setError(answer.error)
-    return answer.status === 401 ? "signed-out" : "refused"
-  }
-  const job = (await answer.response.json()) as VideoJob
-  const known = store.getItems().some((video) => video.job?.run === job.run)
-  if (!known) store.add([{ ...form, prompt, job }], Infinity)
-  watchSeedance()
-  return "started"
+  return writing(async () => {
+    const answer = await ask("/api/video", "POST", { ...request, requestId } satisfies VideoPost)
+    // Sans réponse claire, le numéro est gardé : la vidéo est peut-être déjà lancée.
+    if (!("error" in answer) || (answer.status >= 400 && answer.status < 500)) closeRequest()
+    if ("error" in answer) {
+      store.setError(answer.error)
+      return answer.status === 401 ? "signed-out" : "refused"
+    }
+    const job = (await answer.response.json()) as VideoJob
+    if (!store.getItems().some((video) => video.id === job.id)) {
+      const createdAt = Date.now()
+      store.put({ ...form, prompt, job, id: job.id, createdAt, readyAt: Infinity, favorite: false })
+    }
+    return "started"
+  })
 }
 
 type Answer = { response: Response } | { error: string; status: number }
 
-async function ask(url: string, body: unknown): Promise<Answer> {
+async function ask(url: string, method = "GET", body?: unknown): Promise<Answer> {
   try {
     const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      method,
+      ...(body !== undefined && {
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
     })
     if (response.ok) return { response }
     const { error } = (await response.json().catch(() => ({}))) as { error?: string }
@@ -186,46 +193,135 @@ async function ask(url: string, body: unknown): Promise<Answer> {
   }
 }
 
-const CHECK_EVERY = 5_000
-let watcher: ReturnType<typeof setTimeout> | undefined
+// Les vraies vidéos sont dans le compte ; le navigateur en reprend la liste, puis copie chaque fichier.
 
-// Demande des nouvelles des générations en cours, même après un rechargement de la page.
-function watchSeedance() {
-  watcher ??= setTimeout(checkSeedance, CHECK_EVERY)
+const CHECK_EVERY = 5_000
+let user: string | null = null
+let watcher: ReturnType<typeof setTimeout> | undefined
+let syncing = false
+let loadedOnce = false
+// Change au début et à la fin de chaque écriture : une liste demandée entre-temps est déjà périmée.
+let writes = 0
+
+async function writing<T>(work: () => Promise<T>): Promise<T> {
+  writes++
+  try {
+    return await work()
+  } finally {
+    writes++
+    watchVideos(CHECK_EVERY)
+  }
 }
 
 const isFollowed = (video: Video) => Boolean(video.job && !video.clip && !video.failed && !video.paused)
 
-// Au chargement et à chaque changement de compte : les vidéos en pause sont peut-être de nouveau accessibles.
-export function resumePaused() {
-  for (const video of store.getItems()) if (video.paused) store.update(video.id, { paused: undefined })
-  if (store.getItems().some(isFollowed)) watchSeedance()
+// Appelé à chaque changement de compte.
+export function setUser(next: string | null) {
+  user = next
+  if (user && store.isLoaded()) watchVideos(0)
 }
 
-async function checkSeedance() {
-  const running = store.getItems().filter(isFollowed)
-  await Promise.all(running.map(check))
+function syncOnLoad() {
+  // Un autre onglet enregistre souvent : seul le premier chargement interroge le compte à coup sûr.
+  if (user && !loadedOnce) watchVideos(0)
+  else if (store.getItems().some(isFollowed)) watchVideos(CHECK_EVERY)
+  loadedOnce = true
+}
+
+function watchVideos(delay: number) {
+  if (!user || syncing) return
+  if (delay === 0) clearTimeout(watcher)
+  else if (watcher) return
+  watcher = setTimeout(sync, delay)
+}
+
+async function sync() {
   watcher = undefined
-  if (store.getItems().some(isFollowed)) watchSeedance()
+  syncing = true
+  const before = writes
+  const asked = user
+  try {
+    const answer = await ask("/api/video")
+    // Une coupure passagère ne compte pas : nouvel essai au prochain passage.
+    if ("error" in answer) return
+    const list = (await answer.response.json()) as VideoList
+    if (writes !== before || user !== asked) return
+    applyList(list)
+    // Une par une, de la plus récente à la plus ancienne.
+    for (const record of list.videos) if (record.status === "ready" && user === asked) await fetchFile(record)
+  } catch {
+    // Réponse coupée : nouvel essai au prochain passage.
+  } finally {
+    syncing = false
+    if (user !== asked) watchVideos(0)
+    else if (writes !== before || store.getItems().some(isFollowed)) watchVideos(CHECK_EVERY)
+  }
 }
 
-async function check(video: Video) {
-  const answer = await ask("/api/video/status", video.job)
-  if ("error" in answer) {
-    // Une coupure passagère ne compte pas : seule la tâche sait si la génération a échoué.
-    if (answer.status === 422) store.update(video.id, { failed: answer.error })
-    if (answer.status === 403) store.update(video.id, { paused: answer.error })
-    return
+function applyList({ user: owner, complete, videos }: VideoList) {
+  for (const record of videos) {
+    const known = store.getItems().find((video) => video.id === record.id)
+    const news: Partial<Video> = {
+      favorite: record.favorite,
+      failed: record.status === "failed" ? (record.error ?? "La génération a échoué.") : undefined,
+      waiting: record.status === "queued" || undefined,
+      arriving: (record.status === "ready" && !known?.clip) || undefined,
+      paused: undefined,
+    }
+    if (!known) {
+      const { id, settings, createdAt } = record
+      const job = { id, user: owner }
+      store.put({
+        ...settings,
+        enhance: false,
+        start: "",
+        end: "",
+        ...news,
+        id,
+        job,
+        createdAt,
+        readyAt: Infinity,
+        favorite: record.favorite,
+      })
+    } else if (Object.entries(news).some(([key, value]) => known[key as keyof Video] !== value)) {
+      store.update(known.id, news)
+    }
   }
-  if (answer.response.headers.get("content-type")?.includes("json")) {
-    const { waiting = false } = (await answer.response.json()) as { waiting?: boolean }
-    if (waiting !== Boolean(video.waiting)) store.update(video.id, { waiting })
+
+  const kept = new Set(videos.map(({ id }) => id))
+  const oldest = videos.at(-1)?.createdAt ?? 0
+  for (const video of store.getItems()) {
+    if (!video.job || kept.has(video.id)) continue
+    if (!video.job.id) {
+      // Lancée avant que les vidéos soient gardées dans le compte.
+      const lost = "Cette vidéo date d’avant l’enregistrement en ligne : retrouve-la chez le fournisseur."
+      if (isFollowed(video)) store.update(video.id, { failed: lost })
+    } else if (video.job.user !== owner) {
+      if (isFollowed(video)) store.update(video.id, { paused: "Cette vidéo appartient à un autre compte." })
+    } else if (complete || video.createdAt > oldest) {
+      // Supprimée depuis un autre appareil.
+      store.remove(video.id)
+    }
+  }
+}
+
+async function fetchFile(record: VideoRecord) {
+  const video = store.getItems().find(({ id }) => id === record.id)
+  if (!video || video.clip) return
+  const answer = await ask(`/api/video/${record.id}/file`)
+  if ("error" in answer) {
+    if (answer.status === 404) store.update(video.id, { failed: answer.error, arriving: undefined })
     return
   }
   try {
     const file = await answer.response.blob()
     const clip = await readClip(new File([file], `${video.id}.mp4`, { type: file.type }))
-    if (!clip) return store.update(video.id, { failed: "La vidéo reçue est illisible." })
+    if (!clip) {
+      return store.update(video.id, {
+        failed: "Ce navigateur ne peut pas lire la vidéo.",
+        arriving: undefined,
+      })
+    }
     // Même identifiant dans tous les onglets : le fichier n’est gardé qu’une fois.
     const kept = { ...clip, id: video.id }
     const poster = await firstFrame(file, asIs(kept)).catch(() => undefined)
@@ -234,12 +330,42 @@ async function check(video: Video) {
     store.update(video.id, {
       clip: kept,
       poster,
+      arriving: undefined,
       ratio: outputRatio(asIs(kept)),
-      readyAt: Date.now(),
+      // Une vidéo ancienne, reprise sur un nouvel appareil, n’est pas annoncée comme une nouveauté.
+      readyAt: isRecent(record) ? Date.now() : (record.finishedAt ?? Date.now()),
     })
   } catch {
     // Téléchargement coupé : nouvel essai au prochain passage.
   }
+}
+
+const isRecent = ({ finishedAt }: VideoRecord) => Date.now() - (finishedAt ?? 0) < 5 * 60_000
+
+export function toggleFavorite(id: string) {
+  store.toggleFavorite(id)
+  const video = store.getItems().find((item) => item.id === id)
+  if (!video?.job?.id) return
+  void writing(async () => {
+    const answer = await ask(`/api/video/${id}`, "PATCH", { favorite: video.favorite })
+    if ("error" in answer) notify("Favori non enregistré dans ton compte")
+  })
+}
+
+export function removeVideo(id: string, notice: string) {
+  const video = store.getItems().find((item) => item.id === id)
+  store.remove(id, notice)
+  if (!video?.job?.id) return
+  void writing(async () => {
+    const answer = await ask(`/api/video/${id}`, "DELETE")
+    // Déjà absente du compte : rien à faire.
+    if (!("error" in answer) || answer.status === 404) return
+    // Remise en place : la vidéo existe toujours. Sa copie est effacée d’ici, elle sera reprise dans le compte.
+    if (!store.getItems().some((item) => item.id === id)) {
+      store.put({ ...video, clip: undefined, readyAt: Infinity })
+    }
+    notify(`Suppression impossible : ${answer.error}`)
+  })
 }
 
 // La vidéo sans aucune modification.

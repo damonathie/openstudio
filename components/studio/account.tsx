@@ -7,7 +7,7 @@ import { useEffect } from "react"
 
 import { Button } from "@/components/ui/button"
 import { forgetLaunch } from "@/lib/pending-launch"
-import { resumePaused } from "@/lib/video-store"
+import { setUser } from "@/lib/video-store"
 
 // Les textes de Clerk vouvoient : les plus visibles sont repris ici.
 const FRENCH = {
@@ -34,12 +34,10 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-// Changer de compte peut redonner accès à des vidéos en pause.
+// Les vidéos du compte sont reprises dès la connexion.
 function AccountWatcher() {
   const { userId } = useAuth()
-  useEffect(() => {
-    if (userId) resumePaused()
-  }, [userId])
+  useEffect(() => setUser(userId ?? null), [userId])
   return null
 }
 

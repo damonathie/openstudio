@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 // Dernière rangée d’une fiche : télécharger, favori, supprimer.
 export function DetailActions({
   what,
+  inAccount = false,
   favorite,
   preparing,
   onDownload,
@@ -15,6 +16,8 @@ export function DetailActions({
   onDelete,
 }: {
   what: "vidéo" | "image"
+  // Gardée dans le compte, et pas seulement sur cet appareil.
+  inAccount?: boolean
   favorite: boolean
   // Avancement de la préparation du fichier, en %. Le bouton sert alors à l’arrêter.
   preparing?: number
@@ -44,7 +47,7 @@ export function DetailActions({
           </Button>
         }
         title={`Supprimer cette ${what} ?`}
-        description="Elle sera effacée définitivement de cet appareil."
+        description={`Elle sera effacée définitivement de ${inAccount ? "ton compte et de tous tes appareils" : "cet appareil"}.`}
         confirmLabel={`Supprimer ${what === "image" ? "l’image" : "la vidéo"}`}
         onConfirm={onDelete}
       />

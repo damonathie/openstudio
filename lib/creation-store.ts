@@ -190,6 +190,7 @@ export function createCreationStore<Form extends object, Item extends Creation>(
         () => select(INITIAL)
       ),
 
+    isLoaded: () => state.loaded,
     getForm: () => state.form,
     getItems: () => state.items,
 
@@ -231,9 +232,19 @@ export function createCreationStore<Form extends object, Item extends Creation>(
       tick()
     },
 
-    remove(id: string, notice: string) {
+    // Ajoute une création déjà complète, à sa place dans le temps.
+    put(item: Item) {
+      const others = state.items.filter(({ id }) => id !== item.id)
+      set(
+        { now: Date.now(), error: "", items: [item, ...others].sort((a, b) => b.createdAt - a.createdAt) },
+        true
+      )
+      watchJobs()
+    },
+
+    remove(id: string, notice?: string) {
       set({ items: state.items.filter((item) => item.id !== id) }, true)
-      notify(notice)
+      if (notice) notify(notice)
       watchJobs()
     },
 
