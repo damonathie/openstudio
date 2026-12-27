@@ -1,6 +1,6 @@
 "use client"
 
-import { ImageIcon, RepeatIcon } from "lucide-react"
+import { ImageIcon, RepeatIcon, WandSparklesIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 
@@ -9,7 +9,15 @@ import { isReady, madeOn } from "@/lib/creation-store"
 import { downloadVideo, useClipExport } from "@/lib/clip-export"
 import { notify } from "@/lib/notice"
 import { presetById } from "@/lib/studio"
-import { recreate, removeVideo, toggleFavorite, updateForm, useVideoStore } from "@/lib/video-store"
+import {
+  asIs,
+  editVideo,
+  recreate,
+  removeVideo,
+  toggleFavorite,
+  updateForm,
+  useVideoStore,
+} from "@/lib/video-store"
 
 import { ClipPlayer } from "./clip-player"
 import { DetailActions } from "./detail-actions"
@@ -31,7 +39,8 @@ export function VideoDetail({ id }: { id: string }) {
   }, [missing, router])
 
   if (!loaded || !video) return null
-  const edit = video.edit
+  const { edit, clip } = video
+  const shown = edit ?? (clip && asIs(clip))
   return (
     <DetailSheet
       title="Fiche de la vidéo"
@@ -84,6 +93,19 @@ export function VideoDetail({ id }: { id: string }) {
               Référence
             </Button>
           ) : null}
+          {clip ? (
+            <Button
+              variant="secondary"
+              className="col-span-2 h-11 rounded-xl font-semibold"
+              onClick={() => {
+                editVideo(video)
+                router.push("/video/edit/relight")
+              }}
+            >
+              <WandSparklesIcon />
+              Modifier cette vidéo
+            </Button>
+          ) : null}
           <DetailActions
             what="vidéo"
             favorite={video.favorite}
@@ -98,7 +120,7 @@ export function VideoDetail({ id }: { id: string }) {
         </>
       }
     >
-      {edit ? <ClipPlayer key={video.id} edit={edit} /> : <VideoPlayer key={video.id} video={video} />}
+      {shown ? <ClipPlayer key={video.id} edit={shown} /> : <VideoPlayer key={video.id} video={video} />}
     </DetailSheet>
   )
 }

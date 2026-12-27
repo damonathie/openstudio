@@ -4,6 +4,15 @@ import { firstFrame, labelOf, needsAi, outputRatio, readClip, totalOf, type Clip
 import { createCreationStore, type Creation } from "./creation-store"
 import { EDIT_TOOLS, type EditTool } from "./edit-tools"
 import { notify } from "./notice"
+import { closeRequest, requestIdFor } from "./request-id"
+import {
+  SEEDANCE,
+  seedanceModel,
+  withCurrentModel,
+  type VideoJob,
+  type VideoPost,
+  type VideoRequest,
+} from "./seedance"
 import { GRADIENTS, presetById } from "./studio"
 
 // État de la création de vidéo. Le fonctionnement commun est dans creation-store.ts.
@@ -36,6 +45,13 @@ export type Video = VideoSettings &
     scene?: string
     // Présent si la vidéo vient de « Modifier ».
     edit?: Edit
+    // Tâche de fond en cours (waiting : pas encore démarrée), puis le fichier obtenu et sa vignette.
+    job?: VideoJob
+    waiting?: boolean
+    // Suivi en pause, avec son explication : la vidéo appartient à un autre compte.
+    paused?: string
+    clip?: Clip
+    poster?: string
   }
 
 const EXAMPLE: Video = {
@@ -63,10 +79,10 @@ const store = createCreationStore<VideoForm, Video>({
   emptyForm: {
     prompt: "",
     presetId: "general",
-    model: "Aurora 2.0",
-    duration: 8,
+    model: SEEDANCE,
+    duration: 5,
     ratio: "16:9",
-    resolution: "1080p",
+    resolution: "720p",
     enhance: true,
     sound: true,
     start: "",
@@ -78,8 +94,10 @@ const store = createCreationStore<VideoForm, Video>({
   examples: [EXAMPLE],
   generationMs: 12_000,
   readyNotice: (count) => (count > 1 ? "Tes vidéos sont prêtes" : "Ta vidéo est prête"),
+  onLoad: () => resumePaused(),
+  repair: withCurrentModel,
   filesOf: ({ clip }, items) =>
-    [clip, ...items.map((item) => item.edit?.clip)].flatMap((file) => file?.id ?? []),
+    [clip, ...items.map((item) => item.edit?.clip ?? item.clip)].flatMap((file) => file?.id ?? []),
 })
 
 export const useVideoStore = store.useStore
@@ -109,21 +127,132 @@ const settingsOf = ({
   end,
 })
 
-// Lance une génération. Renvoie false s’il manque de quoi décrire la vidéo.
-export function generate(): boolean {
+// Lance une génération. Si elle n’a pas pu partir, la raison est affichée.
+export async function generate(): Promise<"started" | "refused" | "signed-out"> {
   const form = settingsOf(store.getForm())
   const prompt = form.prompt.trim()
   if (!prompt && !form.start) {
     store.setError("Décris ta vidéo ou ajoute une image de début.")
-    return false
+    return "refused"
   }
-  store.add([{ ...form, prompt }])
-  return true
+  if (!seedanceModel(form.model)) {
+    store.add([{ ...form, prompt }])
+    return "started"
+  }
+  const effect = presetById(form.presetId)
+  const request: VideoRequest = {
+    model: form.model,
+    prompt:
+      effect.id === "general" ? prompt : `${prompt}\nEffet visuel et mouvement de caméra : ${effect.name}.`,
+    ratio: form.ratio,
+    resolution: form.resolution,
+    duration: form.duration,
+    sound: form.sound,
+    start: form.start,
+    end: form.end,
+  }
+  const requestId = await requestIdFor(request)
+  const answer = await ask("/api/video", { ...request, requestId } satisfies VideoPost)
+  // Sans réponse claire, le numéro est gardé : la vidéo est peut-être déjà lancée.
+  if (!("error" in answer) || (answer.status >= 400 && answer.status < 500)) closeRequest()
+  if ("error" in answer) {
+    store.setError(answer.error)
+    return answer.status === 401 ? "signed-out" : "refused"
+  }
+  const job = (await answer.response.json()) as VideoJob
+  const known = store.getItems().some((video) => video.job?.run === job.run)
+  if (!known) store.add([{ ...form, prompt, job }], Infinity)
+  watchSeedance()
+  return "started"
+}
+
+type Answer = { response: Response } | { error: string; status: number }
+
+async function ask(url: string, body: unknown): Promise<Answer> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    })
+    if (response.ok) return { response }
+    const { error } = (await response.json().catch(() => ({}))) as { error?: string }
+    return {
+      error: error ?? "Le serveur n’a pas répondu correctement.",
+      status: response.status,
+    }
+  } catch {
+    return { error: "Connexion impossible : vérifie ta connexion internet.", status: 0 }
+  }
+}
+
+const CHECK_EVERY = 5_000
+let watcher: ReturnType<typeof setTimeout> | undefined
+
+// Demande des nouvelles des générations en cours, même après un rechargement de la page.
+function watchSeedance() {
+  watcher ??= setTimeout(checkSeedance, CHECK_EVERY)
+}
+
+const isFollowed = (video: Video) => Boolean(video.job && !video.clip && !video.failed && !video.paused)
+
+// Au chargement et à chaque changement de compte : les vidéos en pause sont peut-être de nouveau accessibles.
+export function resumePaused() {
+  for (const video of store.getItems()) if (video.paused) store.update(video.id, { paused: undefined })
+  if (store.getItems().some(isFollowed)) watchSeedance()
+}
+
+async function checkSeedance() {
+  const running = store.getItems().filter(isFollowed)
+  await Promise.all(running.map(check))
+  watcher = undefined
+  if (store.getItems().some(isFollowed)) watchSeedance()
+}
+
+async function check(video: Video) {
+  const answer = await ask("/api/video/status", video.job)
+  if ("error" in answer) {
+    // Une coupure passagère ne compte pas : seule la tâche sait si la génération a échoué.
+    if (answer.status === 422) store.update(video.id, { failed: answer.error })
+    if (answer.status === 403) store.update(video.id, { paused: answer.error })
+    return
+  }
+  if (answer.response.headers.get("content-type")?.includes("json")) {
+    const { waiting = false } = (await answer.response.json()) as { waiting?: boolean }
+    if (waiting !== Boolean(video.waiting)) store.update(video.id, { waiting })
+    return
+  }
+  try {
+    const file = await answer.response.blob()
+    const clip = await readClip(new File([file], `${video.id}.mp4`, { type: file.type }))
+    if (!clip) return store.update(video.id, { failed: "La vidéo reçue est illisible." })
+    // Même identifiant dans tous les onglets : le fichier n’est gardé qu’une fois.
+    const kept = { ...clip, id: video.id }
+    const poster = await firstFrame(file, asIs(kept)).catch(() => undefined)
+    // Sans attente entre les deux : un enregistrement entre-temps effacerait un fichier que rien ne cite encore.
+    store.addFile(video.id, file)
+    store.update(video.id, {
+      clip: kept,
+      poster,
+      ratio: outputRatio(asIs(kept)),
+      readyAt: Date.now(),
+    })
+  } catch {
+    // Téléchargement coupé : nouvel essai au prochain passage.
+  }
+}
+
+// La vidéo sans aucune modification.
+export const asIs = (clip: Clip): Edit => ({ tool: "original", option: "", framing: 50, clip })
+
+// Envoie la vidéo obtenue dans « Modifier ».
+export function editVideo(video: Video) {
+  if (video.clip) updateForm({ clip: { ...video.clip, name: `${video.prompt.slice(0, 40) || "Vidéo"}.mp4` } })
 }
 
 // Reprend les réglages d’une vidéo dans le formulaire.
 export function recreate(video: Video) {
-  if (!video.edit) return updateForm(settingsOf(video))
+  if (!video.edit) return updateForm(withCurrentModel(settingsOf(video)))
   const { clip, tool, option, framing } = video.edit
   updateForm({ clip, framing, options: { ...store.getForm().options, [tool]: option } })
 }
@@ -178,5 +307,9 @@ export async function applyEdit(tool: EditTool): Promise<string> {
 
 export const toolOf = (id: string) => EDIT_TOOLS.find((tool) => tool.id === id)!
 
-export const sceneOf = (video: Pick<Video, "scene" | "start" | "presetId">) =>
-  video.start ? `url("${video.start}")` : (video.scene ?? presetById(video.presetId).scene)
+export const sceneOf = (video: Pick<Video, "scene" | "poster" | "start" | "presetId">) =>
+  video.poster
+    ? `url("${video.poster}")`
+    : video.start
+      ? `url("${video.start}")`
+      : (video.scene ?? presetById(video.presetId).scene)

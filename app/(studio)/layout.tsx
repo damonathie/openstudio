@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 
+import { AccountProvider } from "@/components/studio/account"
 import { Notice } from "@/components/studio/notice"
 import { SiteHeader } from "@/components/studio/site-header"
 
@@ -14,9 +15,11 @@ export default function StudioLayout({ children }: Readonly<{ children: React.Re
   return (
     <html lang="fr" className="dark">
       <body className="flex min-h-dvh flex-col lg:h-dvh">
-        <SiteHeader />
-        {children}
-        <Notice />
+        <AccountProvider>
+          <SiteHeader />
+          {children}
+          <Notice />
+        </AccountProvider>
       </body>
     </html>
   )

@@ -27,6 +27,34 @@ demandent une IA (`ai` dans `lib/edit-tools.ts`) sont simulés.
 - `lib/clip.ts` et `lib/clip-export.ts` : la lecture, la transformation et l'export d'une vidéo importée.
 - `app/globals.css` : le thème.
 
+### Tâches de fond (Trigger.dev)
+
+`trigger.config.ts` relie le projet à Trigger.dev ; les tâches sont dans `src/trigger`. Dans un second terminal, à côté de
+`npm run dev`, tant que tu crées des vidéos : `npx trigger.dev@latest login` une seule fois,
+puis `npx trigger.dev@latest dev`. Node.js 22.22 ou plus récent.
+
+### Seedance (vraies vidéos)
+
+La tâche de fond `src/trigger/generate-video.ts` lance la génération, la suit et efface les images de départ. Elle n'est
+jamais relancée automatiquement, pour ne pas payer deux fois. `app/api/video` la déclenche ; `app/api/video/status` donne
+des nouvelles, puis le fichier, gardé dans le navigateur. Il faut `TRIGGER_SECRET_KEY` dans `.env.local`. Les modèles et
+leurs tarifs sont dans `lib/seedance.ts`. Deux façons de payer :
+
+- **Crédits d'un forfait Higgsfield** (modèles « · Higgsfield »), pour un usage personnel : la tâche doit tourner sur
+  ce PC, avec `trigger.dev dev`. Aucune clé : `npm install -g @higgsfield/cli`, puis `higgsfield auth login`. Voir `lib/server/higgsfield.ts`.
+- **Crédit Vercel AI Gateway**, avec l'AI SDK. Copie `.env.example` sous le nom `.env.local` (jamais envoyé sur GitHub)
+  et remplis-le.
+
+### Comptes (Clerk)
+
+Une vraie vidéo demande un compte, et chacun ne récupère que les siennes : `lib/server/video-api.ts` le vérifie dans
+chaque route. La démonstration reste ouverte à tous. Pour écrire les deux clés dans `.env.local` :
+`npx -y clerk@latest auth login`, `npx -y clerk@latest link --app <identifiant>`, puis `npx -y clerk@latest env pull`.
+
+Chaque compte peut lancer 20 vidéos par 24 heures ; `OPENSTUDIO_QUOTA` change cette limite. Sur un site publié, la
+génération payante reste coupée. Avant `OPENSTUDIO_PUBLIC=oui`, passe Clerk en « Invite-only » (page Access mode) : le quota
+vaut par compte, et n'importe qui pourrait sinon en créer plusieurs.
+
 La première version, fonctionnelle, reste disponible à l'adresse `/ancien`. Les sections suivantes la décrivent.
 
 ## Où trouver quoi

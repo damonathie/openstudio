@@ -123,8 +123,15 @@ async function record(
 }
 
 export async function downloadVideo(video: Video) {
-  const { edit } = video
+  const { edit, clip } = video
   if (current.id === video.id) return cancel()
+  if (clip) {
+    // Vidéo de Seedance : le fichier est déjà là.
+    const original = getClipFile(clip.id)
+    if (!original) return notify("Le fichier de cette vidéo est introuvable")
+    saveFile(original, video.prompt || "seedance", "mp4")
+    return notify("Vidéo téléchargée")
+  }
   if (!edit) return notify("Démonstration : le téléchargement attend un vrai moteur vidéo")
   if (needsAi(edit.tool))
     return notify("Démonstration : cet outil attend un moteur d’IA, la vidéo est inchangée")

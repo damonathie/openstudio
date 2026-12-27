@@ -1,5 +1,6 @@
 "use client"
 
+import { useAuth, useClerk } from "@clerk/nextjs"
 import {
   BoxIcon,
   ClockIcon,
@@ -13,10 +14,14 @@ import {
   XIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useEffect, useEffectEvent, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Toggle } from "@/components/ui/toggle"
+import { notify } from "@/lib/notice"
+import { rememberLaunch, takeLaunch } from "@/lib/pending-launch"
+import { priceOf, resolutionsOf, seedanceModel } from "@/lib/seedance"
 import { DURATIONS, GRADIENTS, MODELS, presetById, RATIOS, RESOLUTIONS } from "@/lib/studio"
 import { generate, updateForm, useVideoStore } from "@/lib/video-store"
 
@@ -67,14 +72,50 @@ function FrameSlot({
   )
 }
 
+const offered = (model: string) => (seedanceModel(model) ? resolutionsOf(model) : RESOLUTIONS)
+
 const TOGGLE =
   "bg-secondary text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground font-semibold"
 
 export function CreateVideoPanel() {
   const router = useRouter()
+  const clerk = useClerk()
   const form = useVideoStore((state) => state.form)
   const error = useVideoStore((state) => state.error)
   const preset = presetById(form.presetId)
+  const real = Boolean(seedanceModel(form.model))
+  const [busy, setBusy] = useState(false)
+  const { isSignedIn } = useAuth()
+  const loaded = useVideoStore((state) => state.loaded)
+
+  // Ouvre la connexion et retient la demande : la vidéo part toute seule au retour.
+  const signIn = () => {
+    updateForm({})
+    if (form.prompt.trim() || form.start) rememberLaunch(form)
+    const back = window.location.href
+    clerk.openSignIn({ fallbackRedirectUrl: back, signUpFallbackRedirectUrl: back })
+  }
+
+  const launch = async () => {
+    // La démonstration reste ouverte à tous ; une vraie vidéo demande un compte.
+    if (real && clerk.loaded && !clerk.isSignedIn) return signIn()
+    setBusy(true)
+    const result = await generate()
+    setBusy(false)
+    if (result === "started") router.push("/video/history")
+    if (result === "signed-out" && !clerk.isSignedIn) signIn()
+  }
+
+  const resume = useEffectEvent(() => {
+    if (!takeLaunch(form)) return
+    notify("Te voilà connecté : ta vidéo est lancée")
+    void launch()
+  })
+  useEffect(() => {
+    if (!isSignedIn || !loaded) return
+    const timer = setTimeout(() => resume())
+    return () => clearTimeout(timer)
+  }, [isSignedIn, loaded])
 
   return (
     <>
@@ -118,15 +159,17 @@ export function CreateVideoPanel() {
           className="mt-1 mb-2 max-h-60 min-h-22 resize-none rounded-none border-0 bg-transparent p-0 leading-normal focus-visible:ring-0 aria-invalid:ring-0 md:text-sm"
         />
         <div className="flex flex-wrap gap-1.5">
-          <Toggle
-            size="sm"
-            pressed={form.enhance}
-            onPressedChange={(enhance) => updateForm({ enhance })}
-            className={TOGGLE}
-          >
-            <SparklesIcon className="group-aria-pressed/toggle:text-primary" />
-            Texte enrichi
-          </Toggle>
+          {real ? null : (
+            <Toggle
+              size="sm"
+              pressed={form.enhance}
+              onPressedChange={(enhance) => updateForm({ enhance })}
+              className={TOGGLE}
+            >
+              <SparklesIcon className="group-aria-pressed/toggle:text-primary" />
+              Texte enrichi
+            </Toggle>
+          )}
           <Toggle
             size="sm"
             pressed={form.sound}
@@ -149,7 +192,14 @@ export function CreateVideoPanel() {
         icon={BoxIcon}
         value={form.model}
         options={MODELS.map((model) => model.name)}
-        onChange={(model) => updateForm({ model })}
+        format={(name) => (seedanceModel(name) ? name : `${name} (démo)`)}
+        onChange={(model) =>
+          updateForm({
+            model,
+            // Toutes les résolutions n’existent pas partout.
+            resolution: offered(model).includes(form.resolution) ? form.resolution : "720p",
+          })
+        }
         className="h-12! shrink-0 px-3.5"
       />
       <div className="grid shrink-0 grid-cols-[1fr_1.12fr_1.22fr] gap-2">
@@ -172,12 +222,17 @@ export function CreateVideoPanel() {
           label="Résolution"
           icon={GemIcon}
           value={form.resolution}
-          options={RESOLUTIONS}
+          options={offered(form.model)}
           onChange={(resolution) => updateForm({ resolution })}
         />
       </div>
 
-      <GenerateButton onGenerate={() => generate() && router.push("/video/history")} />
+      <p className="text-muted-foreground px-1 text-[13px]">
+        {real
+          ? `Génération réelle : ${priceOf(form)}.`
+          : "Démonstration gratuite : aucun vrai moteur n’est appelé."}
+      </p>
+      <GenerateButton busy={busy} onGenerate={launch} />
     </>
   )
 }

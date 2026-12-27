@@ -4,8 +4,8 @@ import { FolderIcon, SearchIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+import { AccountButton } from "@/components/studio/account"
 import { LinkButton } from "@/components/studio/link-button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Kbd } from "@/components/ui/kbd"
@@ -37,7 +37,7 @@ export function SiteHeader() {
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href))
 
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:gap-x-5">
       <Logo />
       <nav
         aria-label="Navigation principale"
@@ -55,7 +55,7 @@ export function SiteHeader() {
           </LinkButton>
         ))}
       </nav>
-      <div className="ml-auto flex items-center gap-2.5">
+      <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
         <InputGroup className="bg-card hidden h-9 w-55 lg:flex">
           <InputGroupInput type="search" placeholder="Rechercher" aria-label="Rechercher" />
           <InputGroupAddon className="pl-3">
@@ -71,15 +71,9 @@ export function SiteHeader() {
         </Button>
         <LinkButton href="/video/history" variant="secondary" size="lg" className="px-3 font-semibold">
           <FolderIcon className="fill-primary text-primary" />
-          Médias
+          <span className="max-sm:sr-only">Médias</span>
         </LinkButton>
-        <Avatar className="ring-primary ring-offset-background size-8 ring-[1.5px] ring-offset-2">
-          <AvatarFallback
-            className="bg-linear-to-br from-[#d6f56a] to-[#9ed052]"
-            aria-label="Ton compte"
-            role="img"
-          />
-        </Avatar>
+        <AccountButton />
       </div>
     </header>
   )

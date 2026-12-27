@@ -1,0 +1,103 @@
+import type { VideoSettings } from "./video-store"
+
+// Ce que l’interface et le serveur doivent savoir de Seedance, sans aucune clé.
+// Le même moteur est joignable de deux façons :
+// - « higgsfield » : les crédits d’un forfait Higgsfield, par leur outil installé sur ce PC ;
+// - « vercel » : du crédit Vercel AI Gateway, avec une clé.
+// Limites et tarifs relevés le 27 décembre 2026.
+
+const SIZES: Record<string, { width: number; height: number }> = {
+  "480p": { width: 854, height: 480 },
+  "720p": { width: 1280, height: 720 },
+  "1080p": { width: 1920, height: 1080 },
+}
+
+type SeedanceModel = {
+  via: "higgsfield" | "vercel"
+  id: string
+  // higgsfield : crédits par seconde. vercel : dollars par million de jetons.
+  prices: Record<string, number>
+}
+
+const SEEDANCE_MODELS: Record<string, SeedanceModel> = {
+  // Les identifiants sont ceux de « higgsfield model list --video » : le site en propose d’autres.
+  "Seedance 2.0 Mini · Higgsfield": {
+    via: "higgsfield",
+    id: "seedance_2_0_mini",
+    prices: { "480p": 0.5, "720p": 1 },
+  },
+  "Seedance 2.5 · Higgsfield": {
+    via: "higgsfield",
+    id: "seedance_2_5",
+    prices: { "480p": 3, "720p": 7, "1080p": 16 },
+  },
+  "Seedance 2.5": {
+    via: "vercel",
+    id: "bytedance/seedance-2.5",
+    prices: { "480p": 10.7, "720p": 10.7, "1080p": 11.7 },
+  },
+  "Seedance 2.6 Flash": {
+    via: "vercel",
+    id: "bytedance/seedance-2.6-flash",
+    prices: { "480p": 4.16, "720p": 3.76, "1080p": 3.36 },
+  },
+}
+
+export const SEEDANCE_NAMES = Object.keys(SEEDANCE_MODELS)
+export const SEEDANCE = SEEDANCE_NAMES[0]
+
+export const seedanceModel = (name: string): SeedanceModel | undefined =>
+  Object.hasOwn(SEEDANCE_MODELS, name) ? SEEDANCE_MODELS[name] : undefined
+
+// Un modèle retiré, encore cité par un ancien enregistrement, laisse la place au modèle par défaut.
+const RETIRED = ["Seedance 2.6 Flash · Higgsfield"]
+export function withCurrentModel<T extends Pick<VideoSettings, "model" | "resolution">>(settings: T): T {
+  if (!RETIRED.includes(settings.model)) return settings
+  const resolution = resolutionsOf(SEEDANCE).includes(settings.resolution) ? settings.resolution : "720p"
+  return { ...settings, model: SEEDANCE, resolution }
+}
+
+export const resolutionsOf = (name: string) => Object.keys(seedanceModel(name)?.prices ?? {})
+
+const FRAMES_PER_SECOND = 24
+const amount = (value: number, digits: number) =>
+  value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: 2 })
+
+// Le prix d’une génération, en toutes lettres. Vide pour un modèle de démonstration.
+export function priceOf({
+  model,
+  resolution,
+  duration,
+}: Pick<VideoSettings, "model" | "resolution" | "duration">): string {
+  const seedance = seedanceModel(model)
+  const price = seedance?.prices[resolution]
+  if (!seedance || !price) return ""
+  if (seedance.via === "higgsfield") return `${amount(price * duration, 0)} crédits de ton forfait Higgsfield`
+  // ByteDance facture au « jeton » : largeur × hauteur × images / 1024.
+  const { width, height } = SIZES[resolution]
+  const tokens = (width * height * FRAMES_PER_SECOND * duration) / 1024
+  return `environ ${amount((tokens * price) / 1_000_000, 2)} $ de crédit Vercel`
+}
+
+export const sizeOf = (resolution: string): `${number}x${number}` => {
+  const { width, height } = SIZES[resolution]
+  return `${width}x${height}`
+}
+
+// Ce que l’interface envoie, et ce que le serveur répond.
+export type VideoRequest = {
+  model: string
+  prompt: string
+  ratio: string
+  resolution: string
+  duration: number
+  sound: boolean
+  start: string
+  end: string
+}
+
+// requestId : le même pour deux envois de la même demande, voir request-id.ts.
+export type VideoPost = VideoRequest & { requestId?: string }
+
+// La tâche de fond qui crée la vidéo, chez Trigger.dev.
+export type VideoJob = { run: string }
