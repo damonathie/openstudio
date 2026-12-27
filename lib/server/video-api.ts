@@ -12,7 +12,10 @@ export async function authorize(request: Request): Promise<{ user: string } | { 
   const refusal = refuse(request)
   if (refusal) return { refusal }
   const { isAuthenticated, userId } = await auth()
-  if (!isAuthenticated) return { refusal: fail("Connecte-toi pour créer de vraies vidéos.", 401) }
+  if (!isAuthenticated)
+    return {
+      refusal: fail("Connecte-toi pour créer de vraies vidéos. Déjà connecté ? Recharge la page.", 401),
+    }
   return { user: userId }
 }
 

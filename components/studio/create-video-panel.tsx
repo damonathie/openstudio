@@ -1,6 +1,6 @@
 "use client"
 
-import { useClerk } from "@clerk/nextjs"
+import { useAuth, useClerk } from "@clerk/nextjs"
 import {
   BoxIcon,
   ClockIcon,
@@ -14,11 +14,13 @@ import {
   XIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Toggle } from "@/components/ui/toggle"
+import { notify } from "@/lib/notice"
+import { rememberLaunch, takeLaunch } from "@/lib/pending-launch"
 import { priceOf, resolutionsOf, seedanceModel } from "@/lib/seedance"
 import { DURATIONS, GRADIENTS, MODELS, presetById, RATIOS, RESOLUTIONS } from "@/lib/studio"
 import { generate, updateForm, useVideoStore } from "@/lib/video-store"
@@ -83,6 +85,37 @@ export function CreateVideoPanel() {
   const preset = presetById(form.presetId)
   const real = Boolean(seedanceModel(form.model))
   const [busy, setBusy] = useState(false)
+  const { isSignedIn } = useAuth()
+  const loaded = useVideoStore((state) => state.loaded)
+
+  // Ouvre la connexion et retient la demande : la vidéo part toute seule au retour.
+  const signIn = () => {
+    updateForm({})
+    if (form.prompt.trim() || form.start) rememberLaunch(form)
+    const back = window.location.href
+    clerk.openSignIn({ fallbackRedirectUrl: back, signUpFallbackRedirectUrl: back })
+  }
+
+  const launch = async () => {
+    // La démonstration reste ouverte à tous ; une vraie vidéo demande un compte.
+    if (real && clerk.loaded && !clerk.isSignedIn) return signIn()
+    setBusy(true)
+    const result = await generate()
+    setBusy(false)
+    if (result === "started") router.push("/video/history")
+    if (result === "signed-out" && !clerk.isSignedIn) signIn()
+  }
+
+  const resume = useEffectEvent(() => {
+    if (!takeLaunch(form)) return
+    notify("Te voilà connecté : ta vidéo est lancée")
+    void launch()
+  })
+  useEffect(() => {
+    if (!isSignedIn || !loaded) return
+    const timer = setTimeout(() => resume())
+    return () => clearTimeout(timer)
+  }, [isSignedIn, loaded])
 
   return (
     <>
@@ -199,18 +232,7 @@ export function CreateVideoPanel() {
           ? `Génération réelle : ${priceOf(form)}.`
           : "Démonstration gratuite : aucun vrai moteur n’est appelé."}
       </p>
-      <GenerateButton
-        busy={busy}
-        onGenerate={async () => {
-          // La démonstration reste ouverte à tous ; une vraie vidéo demande un compte.
-          const complete = Boolean(form.prompt.trim() || form.start)
-          if (real && complete && clerk.loaded && !clerk.isSignedIn) return clerk.openSignIn()
-          setBusy(true)
-          const started = await generate()
-          setBusy(false)
-          if (started) router.push("/video/history")
-        }}
-      />
+      <GenerateButton busy={busy} onGenerate={launch} />
     </>
   )
 }

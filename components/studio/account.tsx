@@ -5,6 +5,7 @@ import { ClerkProvider, Show, SignInButton, UserButton } from "@clerk/nextjs"
 import { shadcn } from "@clerk/ui/themes"
 
 import { Button } from "@/components/ui/button"
+import { forgetLaunch } from "@/lib/pending-launch"
 
 // Les textes de Clerk vouvoient : les plus visibles sont repris ici.
 const FRENCH = {
@@ -35,7 +36,7 @@ export function AccountButton() {
     <div className="flex h-9 min-w-9 items-center justify-end">
       <Show when="signed-out">
         <SignInButton mode="modal">
-          <Button size="lg" className="px-3 font-semibold">
+          <Button size="lg" className="px-3 font-semibold" onClick={forgetLaunch}>
             Se connecter
           </Button>
         </SignInButton>

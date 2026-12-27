@@ -40,7 +40,14 @@ function explain(details: string) {
   if (/real person|face|nsfw|moderation|sensitive|policy/i.test(details)) {
     return "Higgsfield a refusé cette demande : reformule la description ou change d’image."
   }
-  return "Higgsfield n’a pas pu traiter cette demande. Le détail est dans Trigger.dev."
+  // Cause non prévue : la phrase de l’outil est montrée telle quelle, sauf sur un site publié.
+  const reason = details
+    .match(/Error:\s*(.+)/i)?.[1]
+    .trim()
+    .slice(0, 300)
+  return reason && process.env.NODE_ENV !== "production"
+    ? `Higgsfield a répondu : « ${reason} »`
+    : "Higgsfield n’a pas pu traiter cette demande. Le détail est dans Trigger.dev."
 }
 
 async function higgsfield(args: string[], timeout: number): Promise<unknown> {
@@ -54,9 +61,18 @@ async function higgsfield(args: string[], timeout: number): Promise<unknown> {
     })
     return JSON.parse(stdout)
   } catch (error) {
-    const { stdout = "", stderr = "" } = error as { stdout?: string; stderr?: string }
+    const {
+      stdout = "",
+      stderr = "",
+      killed,
+    } = error as { stdout?: string; stderr?: string; killed?: boolean }
     console.error("[higgsfield]", stderr || stdout || error)
-    throw new VideoError(explain(`${stderr} ${stdout}`))
+    if (killed) {
+      throw new VideoError(
+        "Higgsfield n’a pas répondu à temps : regarde sur higgsfield.ai si la vidéo a été lancée."
+      )
+    }
+    throw new VideoError(explain(`${stderr} ${stdout}`.trim() || String(error)))
   }
 }
 

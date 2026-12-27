@@ -116,17 +116,17 @@ const settingsOf = ({
   end,
 })
 
-// Lance une génération. Renvoie false si elle n’a pas pu partir : la raison est alors affichée.
-export async function generate(): Promise<boolean> {
+// Lance une génération. Si elle n’a pas pu partir, la raison est affichée.
+export async function generate(): Promise<"started" | "refused" | "signed-out"> {
   const form = settingsOf(store.getForm())
   const prompt = form.prompt.trim()
   if (!prompt && !form.start) {
     store.setError("Décris ta vidéo ou ajoute une image de début.")
-    return false
+    return "refused"
   }
   if (!seedanceModel(form.model)) {
     store.add([{ ...form, prompt }])
-    return true
+    return "started"
   }
   const effect = presetById(form.presetId)
   const answer = await ask("/api/video", {
@@ -142,14 +142,14 @@ export async function generate(): Promise<boolean> {
   } satisfies VideoRequest)
   if ("error" in answer) {
     store.setError(answer.error)
-    return false
+    return answer.signedOut ? "signed-out" : "refused"
   }
   store.add([{ ...form, prompt, job: (await answer.response.json()) as VideoJob }], Infinity)
   watchSeedance()
-  return true
+  return "started"
 }
 
-type Answer = { response: Response } | { error: string; final: boolean }
+type Answer = { response: Response } | { error: string; final: boolean; signedOut?: boolean }
 
 async function ask(url: string, body: unknown): Promise<Answer> {
   try {
@@ -160,7 +160,11 @@ async function ask(url: string, body: unknown): Promise<Answer> {
     })
     if (response.ok) return { response }
     const { error } = (await response.json().catch(() => ({}))) as { error?: string }
-    return { error: error ?? "Le serveur n’a pas répondu correctement.", final: response.status === 422 }
+    return {
+      error: error ?? "Le serveur n’a pas répondu correctement.",
+      final: response.status === 422,
+      signedOut: response.status === 401,
+    }
   } catch {
     return { error: "Connexion impossible : vérifie ta connexion internet.", final: false }
   }
