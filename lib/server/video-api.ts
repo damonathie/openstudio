@@ -7,6 +7,7 @@ export const INPUT_FOLDER = "openstudio/images-de-depart/"
 
 export const fail = (message: string, status: number) => Response.json({ error: message }, { status })
 
+// Joindre Vercel demande une clé.
 // « remplace-moi » est la valeur d’exemple du fichier .env.local.
 const key = process.env.AI_GATEWAY_API_KEY
 const hasKey = Boolean(key) && key !== "remplace-moi"
@@ -21,6 +22,10 @@ export function refuse(request: Request): Response | null {
       403
     )
   }
+  return null
+}
+
+export function missingKey(): Response | null {
   if (!hasKey && !process.env.VERCEL_OIDC_TOKEN && !process.env.VERCEL) {
     return fail(
       "Clé manquante : remplis AI_GATEWAY_API_KEY dans le fichier .env.local, puis relance le site.",
@@ -37,6 +42,9 @@ export function explain(message: string, status?: number) {
     return "Seedance a refusé cette demande : reformule la description ou change d’image."
   }
   if (status === 401) return "La clé AI Gateway est refusée : vérifie-la dans .env.local."
+  if (/add a credit card/i.test(message)) {
+    return "Vercel demande une carte bancaire : ajoute-la et achète du crédit, ou choisis un modèle « · Higgsfield »."
+  }
   if (status === 402 || /insufficient|credit|payment|billing/i.test(message)) {
     return "Crédit insuffisant sur Vercel AI Gateway : recharge ton compte pour générer des vidéos."
   }

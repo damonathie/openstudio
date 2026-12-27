@@ -1,8 +1,9 @@
 import { del, put } from "@vercel/blob"
 import { experimental_startVideo as startVideo } from "ai"
 
-import { gatewayId, SEEDANCE_RESOLUTIONS, sizeOf, type VideoJob, type VideoRequest } from "@/lib/seedance"
-import { fail, failFrom, INPUT_FOLDER, refuse } from "@/lib/server/video-api"
+import { resolutionsOf, seedanceModel, sizeOf, type VideoJob, type VideoRequest } from "@/lib/seedance"
+import { HiggsfieldError, startHiggsfield } from "@/lib/server/higgsfield"
+import { fail, failFrom, INPUT_FOLDER, missingKey, refuse } from "@/lib/server/video-api"
 import { DURATIONS, RATIOS } from "@/lib/studio"
 
 const MAX_PROMPT = 4000
@@ -21,9 +22,9 @@ function read(body: Partial<VideoRequest> | null): VideoRequest | string {
   if (!isImage(start) || !isImage(end)) return "Image illisible ou trop lourde."
   if (!prompt && !start) return "Décris ta vidéo ou ajoute une image de début."
   if (end && !start) return "Ajoute aussi une image de début : Seedance va de l’une à l’autre."
-  if (!model || !gatewayId(model)) return "Modèle inconnu."
+  if (!model || !seedanceModel(model)) return "Modèle inconnu."
   if (!ratio || !RATIOS.includes(ratio)) return "Format inconnu."
-  if (!resolution || !SEEDANCE_RESOLUTIONS.includes(resolution)) return "Résolution inconnue."
+  if (!resolution || !resolutionsOf(model).includes(resolution)) return "Résolution inconnue."
   if (!duration || !DURATIONS.includes(duration)) return "Durée inconnue."
   return { model, prompt, ratio, resolution, duration, sound: sound === true, start, end }
 }
@@ -51,6 +52,18 @@ export async function POST(request: Request) {
   const settings = read(await request.json().catch(() => null))
   if (typeof settings === "string") return fail(settings, 400)
 
+  const model = seedanceModel(settings.model)!
+  if (model.via === "higgsfield") {
+    try {
+      const operation = await startHiggsfield(model.id, settings)
+      return Response.json({ model: settings.model, operation, inputs: [] } satisfies VideoJob)
+    } catch (error) {
+      return error instanceof HiggsfieldError ? fail(error.message, 502) : failFrom(error)
+    }
+  }
+
+  const noKey = missingKey()
+  if (noKey) return noKey
   const images = [settings.start, settings.end].filter(Boolean)
   if (images.length && !process.env.BLOB_READ_WRITE_TOKEN) {
     return fail(
@@ -64,7 +77,7 @@ export async function POST(request: Request) {
     for (const image of images) inputs.push(await upload(image))
     const [first, last] = inputs
     const { operation, warnings } = await startVideo({
-      model: gatewayId(settings.model)!,
+      model: model.id,
       prompt: settings.prompt,
       // Avec une image de départ, la vidéo garde le format de cette image.
       aspectRatio: first ? "adaptive" : (settings.ratio as `${number}:${number}`),

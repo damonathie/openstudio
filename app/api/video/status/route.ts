@@ -1,8 +1,9 @@
 import { del } from "@vercel/blob"
 import { experimental_getVideoStatus as getVideoStatus } from "ai"
 
-import { gatewayId, type VideoJob } from "@/lib/seedance"
-import { explain, fail, failFrom, INPUT_FOLDER, refuse } from "@/lib/server/video-api"
+import { seedanceModel, type VideoJob } from "@/lib/seedance"
+import { higgsfieldStatus, HiggsfieldError, isJobId } from "@/lib/server/higgsfield"
+import { explain, fail, failFrom, INPUT_FOLDER, missingKey, refuse } from "@/lib/server/video-api"
 
 // Seules les images déposées par OpenStudio peuvent être effacées.
 const isInput = (url: unknown): url is string => {
@@ -13,21 +14,41 @@ const isInput = (url: unknown): url is string => {
   }
 }
 
+async function sendVideo(url: string, signal: AbortSignal) {
+  const file = await fetch(url, { signal })
+  if (!file.ok || !file.body) throw new Error(`téléchargement impossible (${file.status})`)
+  return new Response(file.body, { headers: { "content-type": "video/mp4" } })
+}
+
 // Où en est une génération ? Répond { status: "pending" }, une erreur, ou directement le fichier vidéo.
 export async function POST(request: Request) {
   const refusal = refuse(request)
   if (refusal) return refusal
   const job = (await request.json().catch(() => null)) as VideoJob | null
-  const model = gatewayId(job?.model)
+  const model = seedanceModel(job?.model)
   if (!job?.operation || !model) return fail("Demande illisible.", 400)
 
+  if (model.via === "higgsfield") {
+    if (!isJobId(job.operation)) return fail("Demande illisible.", 400)
+    try {
+      const status = await higgsfieldStatus(job.operation)
+      if (status.state === "pending") return Response.json({ status: "pending" })
+      if (status.state === "failed") return fail(status.reason, 422)
+      return await sendVideo(status.url, request.signal)
+    } catch (error) {
+      return error instanceof HiggsfieldError ? fail(error.message, 502) : failFrom(error)
+    }
+  }
+
+  const noKey = missingKey()
+  if (noKey) return noKey
   const clean = async () => {
     const inputs = (Array.isArray(job.inputs) ? job.inputs : []).filter(isInput)
     if (inputs.length && process.env.BLOB_READ_WRITE_TOKEN) await del(inputs).catch(() => {})
   }
 
   try {
-    const result = await getVideoStatus(model, {
+    const result = await getVideoStatus(model.id, {
       operation: job.operation as Parameters<typeof getVideoStatus>[1]["operation"],
       abortSignal: request.signal,
     })
@@ -41,10 +62,9 @@ export async function POST(request: Request) {
 
     const [video] = result.videos
     if (video?.type === "url") {
-      const file = await fetch(video.url, { signal: request.signal })
-      if (!file.ok || !file.body) throw new Error(`téléchargement impossible (${file.status})`)
+      const answer = await sendVideo(video.url, request.signal)
       await clean()
-      return new Response(file.body, { headers: { "content-type": video.mediaType || "video/mp4" } })
+      return answer
     }
     if (video?.type === "base64") {
       await clean()

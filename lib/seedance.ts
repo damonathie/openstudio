@@ -1,46 +1,74 @@
 import type { VideoSettings } from "./video-store"
 
 // Ce que l’interface et le serveur doivent savoir de Seedance, sans aucune clé.
-// Limites et tarifs relevés le 26 décembre 2026 : https://ai-gateway.vercel.sh/v1/models
-
-export const SEEDANCE = "Seedance 2.5"
+// Le même moteur est joignable de deux façons :
+// - « higgsfield » : les crédits d’un forfait Higgsfield, par leur outil installé sur ce PC ;
+// - « vercel » : du crédit Vercel AI Gateway, avec une clé.
+// Limites et tarifs relevés le 27 décembre 2026.
 
 const SIZES: Record<string, { width: number; height: number }> = {
   "480p": { width: 854, height: 480 },
   "720p": { width: 1280, height: 720 },
   "1080p": { width: 1920, height: 1080 },
 }
-export const SEEDANCE_RESOLUTIONS = Object.keys(SIZES)
 
-// id : identifiant chez Vercel AI Gateway. prices : dollars par million de jetons, selon la résolution.
-const SEEDANCE_MODELS: Record<string, { id: string; prices: Record<string, number> }> = {
-  [SEEDANCE]: {
+type SeedanceModel = {
+  via: "higgsfield" | "vercel"
+  id: string
+  // higgsfield : crédits par seconde. vercel : dollars par million de jetons.
+  prices: Record<string, number>
+}
+
+const SEEDANCE_MODELS: Record<string, SeedanceModel> = {
+  "Seedance 2.6 Flash · Higgsfield": {
+    via: "higgsfield",
+    id: "seedance_2_6_flash",
+    prices: { "720p": 1.5, "1080p": 3 },
+  },
+  "Seedance 2.5 · Higgsfield": {
+    via: "higgsfield",
+    id: "seedance_2_5",
+    prices: { "480p": 3, "720p": 7, "1080p": 16 },
+  },
+  "Seedance 2.5": {
+    via: "vercel",
     id: "bytedance/seedance-2.5",
     prices: { "480p": 10.7, "720p": 10.7, "1080p": 11.7 },
   },
   "Seedance 2.6 Flash": {
+    via: "vercel",
     id: "bytedance/seedance-2.6-flash",
     prices: { "480p": 4.16, "720p": 3.76, "1080p": 3.36 },
   },
 }
-export const SEEDANCE_NAMES = Object.keys(SEEDANCE_MODELS)
-export const isSeedance = (model: string) => SEEDANCE_NAMES.includes(model)
 
-// Les générations lancées avant le choix du modèle venaient toutes de Seedance 2.5.
-export const gatewayId = (model = SEEDANCE): string | undefined =>
-  isSeedance(model) ? SEEDANCE_MODELS[model].id : undefined
+export const SEEDANCE_NAMES = Object.keys(SEEDANCE_MODELS)
+export const SEEDANCE = SEEDANCE_NAMES[0]
+
+// Les générations lancées avant le choix du modèle venaient toutes de Seedance 2.5 chez Vercel.
+export const seedanceModel = (name = "Seedance 2.5"): SeedanceModel | undefined =>
+  Object.hasOwn(SEEDANCE_MODELS, name) ? SEEDANCE_MODELS[name] : undefined
+
+export const resolutionsOf = (name: string) => Object.keys(seedanceModel(name)?.prices ?? {})
 
 const FRAMES_PER_SECOND = 24
+const amount = (value: number, digits: number) =>
+  value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: 2 })
 
-// Prix estimé en dollars. ByteDance facture au « jeton » : largeur × hauteur × images / 1024.
-export function estimateCost({
+// Le prix d’une génération, en toutes lettres. Vide pour un modèle de démonstration.
+export function priceOf({
   model,
   resolution,
   duration,
-}: Pick<VideoSettings, "model" | "resolution" | "duration">) {
+}: Pick<VideoSettings, "model" | "resolution" | "duration">): string {
+  const seedance = seedanceModel(model)
+  const price = seedance?.prices[resolution]
+  if (!seedance || !price) return ""
+  if (seedance.via === "higgsfield") return `${amount(price * duration, 0)} crédits de ton forfait Higgsfield`
+  // ByteDance facture au « jeton » : largeur × hauteur × images / 1024.
   const { width, height } = SIZES[resolution]
   const tokens = (width * height * FRAMES_PER_SECOND * duration) / 1024
-  return (tokens * SEEDANCE_MODELS[model].prices[resolution]) / 1_000_000
+  return `environ ${amount((tokens * price) / 1_000_000, 2)} $ de crédit Vercel`
 }
 
 export const sizeOf = (resolution: string): `${number}x${number}` => {

@@ -29,11 +29,13 @@ demandent une IA (`ai` dans `lib/edit-tools.ts`) sont simulés.
 
 ### Seedance (vraies vidéos)
 
-Les modèles « Seedance » passent par Vercel AI Gateway avec l'AI SDK. `app/api/video` lance la génération,
-`app/api/video/status` la suit et renvoie le fichier, qui est ensuite gardé dans le navigateur. Chaque vidéo est payante.
+`app/api/video` lance la génération, `app/api/video/status` la suit et renvoie le fichier, qui est ensuite gardé dans le
+navigateur. Les modèles et leurs tarifs sont dans `lib/seedance.ts`. Deux façons de payer :
 
-Copie `.env.example` sous le nom `.env.local` (jamais envoyé sur GitHub) et remplis-le. Les modèles
-proposés et leurs tarifs sont dans `lib/seedance.ts`.
+- **Crédits d'un forfait Higgsfield** (modèles « · Higgsfield »), pour un usage personnel sur ce PC. Aucune clé :
+  `npm install -g @higgsfield/cli`, puis `higgsfield auth login`. Voir `lib/server/higgsfield.ts`.
+- **Crédit Vercel AI Gateway**, avec l'AI SDK. Copie `.env.example` sous le nom `.env.local` (jamais envoyé sur GitHub)
+  et remplis-le.
 
 Sur un site publié, ces routes sont coupées : n'importe quel visiteur pourrait dépenser ton crédit. Ajoute d'abord une
 connexion, puis `OPENSTUDIO_PUBLIC=oui`.

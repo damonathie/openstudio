@@ -18,7 +18,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Toggle } from "@/components/ui/toggle"
-import { estimateCost, isSeedance, SEEDANCE_RESOLUTIONS } from "@/lib/seedance"
+import { priceOf, resolutionsOf, seedanceModel } from "@/lib/seedance"
 import { DURATIONS, GRADIENTS, MODELS, presetById, RATIOS, RESOLUTIONS } from "@/lib/studio"
 import { generate, updateForm, useVideoStore } from "@/lib/video-store"
 
@@ -69,8 +69,7 @@ function FrameSlot({
   )
 }
 
-const dollars = (value: number) =>
-  value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const offered = (model: string) => (seedanceModel(model) ? resolutionsOf(model) : RESOLUTIONS)
 
 const TOGGLE =
   "bg-secondary text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground font-semibold"
@@ -80,7 +79,7 @@ export function CreateVideoPanel() {
   const form = useVideoStore((state) => state.form)
   const error = useVideoStore((state) => state.error)
   const preset = presetById(form.presetId)
-  const real = isSeedance(form.model)
+  const real = Boolean(seedanceModel(form.model))
   const [busy, setBusy] = useState(false)
 
   return (
@@ -158,12 +157,12 @@ export function CreateVideoPanel() {
         icon={BoxIcon}
         value={form.model}
         options={MODELS.map((model) => model.name)}
-        format={(name) => (isSeedance(name) ? name : `${name} (démo)`)}
+        format={(name) => (seedanceModel(name) ? name : `${name} (démo)`)}
         onChange={(model) =>
           updateForm({
             model,
-            // Le 480p n’existe que chez Seedance.
-            resolution: !isSeedance(model) && form.resolution === "480p" ? "720p" : form.resolution,
+            // Toutes les résolutions n’existent pas partout.
+            resolution: offered(model).includes(form.resolution) ? form.resolution : "720p",
           })
         }
         className="h-12! shrink-0 px-3.5"
@@ -188,14 +187,14 @@ export function CreateVideoPanel() {
           label="Résolution"
           icon={GemIcon}
           value={form.resolution}
-          options={real ? SEEDANCE_RESOLUTIONS : RESOLUTIONS}
+          options={offered(form.model)}
           onChange={(resolution) => updateForm({ resolution })}
         />
       </div>
 
       <p className="text-muted-foreground px-1 text-[13px]">
         {real
-          ? `Génération réelle et payante : environ ${dollars(estimateCost(form))} $ de crédit Vercel.`
+          ? `Génération réelle : ${priceOf(form)}.`
           : "Démonstration gratuite : aucun vrai moteur n’est appelé."}
       </p>
       <GenerateButton
