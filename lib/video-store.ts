@@ -4,7 +4,7 @@ import { firstFrame, labelOf, needsAi, outputRatio, readClip, totalOf, type Clip
 import { createCreationStore, type Creation } from "./creation-store"
 import { EDIT_TOOLS, type EditTool } from "./edit-tools"
 import { notify } from "./notice"
-import { SEEDANCE, seedanceModel, type VideoJob, type VideoRequest } from "./seedance"
+import { SEEDANCE, seedanceModel, withCurrentModel, type VideoJob, type VideoRequest } from "./seedance"
 import { GRADIENTS, presetById } from "./studio"
 
 // État de la création de vidéo. Le fonctionnement commun est dans creation-store.ts.
@@ -85,6 +85,7 @@ const store = createCreationStore<VideoForm, Video>({
   generationMs: 12_000,
   readyNotice: (count) => (count > 1 ? "Tes vidéos sont prêtes" : "Ta vidéo est prête"),
   onLoad: () => watchSeedance(),
+  repair: withCurrentModel,
   filesOf: ({ clip }, items) =>
     [clip, ...items.map((item) => item.edit?.clip ?? item.clip)].flatMap((file) => file?.id ?? []),
 })
@@ -227,7 +228,7 @@ export function editVideo(video: Video) {
 
 // Reprend les réglages d’une vidéo dans le formulaire.
 export function recreate(video: Video) {
-  if (!video.edit) return updateForm(settingsOf(video))
+  if (!video.edit) return updateForm(withCurrentModel(settingsOf(video)))
   const { clip, tool, option, framing } = video.edit
   updateForm({ clip, framing, options: { ...store.getForm().options, [tool]: option } })
 }

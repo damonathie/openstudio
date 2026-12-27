@@ -111,7 +111,8 @@ const start: Engine["start"] = async (model, settings) => {
       await writeFile(file, Buffer.from(data, "base64"))
       args.push(flag, file)
     }
-    args.push("--mode", settings.start ? "omni_reference" : "t2v")
+    // Seedance 2.0 devine le mode ; Seedance 2.5 le demande.
+    if (model === "seedance_2_5") args.push("--mode", settings.start ? "omni_reference" : "t2v")
     args.push("--aspect_ratio", settings.start ? "auto" : settings.ratio)
     args.push("--resolution", settings.resolution, "--duration", String(settings.duration))
     args.push("--generate_audio", String(settings.sound))

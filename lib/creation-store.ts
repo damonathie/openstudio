@@ -48,6 +48,7 @@ export function createCreationStore<Form extends object, Item extends Creation>(
   readyNotice,
   filesOf = () => [],
   onLoad = () => {},
+  repair = (form) => form,
 }: {
   // Nom de la base dans le navigateur.
   name: string
@@ -59,6 +60,8 @@ export function createCreationStore<Form extends object, Item extends Creation>(
   filesOf?: (form: Form, items: Item[]) => string[]
   // Appelé quand le travail enregistré vient d’être lu.
   onLoad?: () => void
+  // Remet à jour un formulaire enregistré par une version précédente.
+  repair?: (form: Form) => Form
 }) {
   const INITIAL: State<Form, Item> = { loaded: false, now: 0, form: emptyForm, error: "", items: examples }
 
@@ -141,7 +144,7 @@ export function createCreationStore<Form extends object, Item extends Creation>(
         {
           loaded: true,
           now: Date.now(),
-          form: { ...emptyForm, ...data?.form, ...early },
+          form: repair({ ...emptyForm, ...data?.form, ...early }),
           items: [...added, ...saved],
         },
         changed

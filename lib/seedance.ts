@@ -20,10 +20,11 @@ type SeedanceModel = {
 }
 
 const SEEDANCE_MODELS: Record<string, SeedanceModel> = {
-  "Seedance 2.6 Flash · Higgsfield": {
+  // Les identifiants sont ceux de « higgsfield model list --video » : le site en propose d’autres.
+  "Seedance 2.0 Mini · Higgsfield": {
     via: "higgsfield",
-    id: "seedance_2_6_flash",
-    prices: { "720p": 1.5, "1080p": 3 },
+    id: "seedance_2_0_mini",
+    prices: { "480p": 0.5, "720p": 1 },
   },
   "Seedance 2.5 · Higgsfield": {
     via: "higgsfield",
@@ -47,6 +48,14 @@ export const SEEDANCE = SEEDANCE_NAMES[0]
 
 export const seedanceModel = (name: string): SeedanceModel | undefined =>
   Object.hasOwn(SEEDANCE_MODELS, name) ? SEEDANCE_MODELS[name] : undefined
+
+// Un modèle retiré, encore cité par un ancien enregistrement, laisse la place au modèle par défaut.
+const RETIRED = ["Seedance 2.6 Flash · Higgsfield"]
+export function withCurrentModel<T extends Pick<VideoSettings, "model" | "resolution">>(settings: T): T {
+  if (!RETIRED.includes(settings.model)) return settings
+  const resolution = resolutionsOf(SEEDANCE).includes(settings.resolution) ? settings.resolution : "720p"
+  return { ...settings, model: SEEDANCE, resolution }
+}
 
 export const resolutionsOf = (name: string) => Object.keys(seedanceModel(name)?.prices ?? {})
 
