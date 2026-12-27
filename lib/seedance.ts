@@ -96,5 +96,8 @@ export type VideoRequest = {
   end: string
 }
 
+// requestId : le même pour deux envois de la même demande, voir request-id.ts.
+export type VideoPost = VideoRequest & { requestId?: string }
+
 // La tâche de fond qui crée la vidéo, chez Trigger.dev.
 export type VideoJob = { run: string }

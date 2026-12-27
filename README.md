@@ -51,8 +51,9 @@ Une vraie vidéo demande un compte, et chacun ne récupère que les siennes : `l
 chaque route. La démonstration reste ouverte à tous. Pour écrire les deux clés dans `.env.local` :
 `npx -y clerk@latest auth login`, `npx -y clerk@latest link --app <identifiant>`, puis `npx -y clerk@latest env pull`.
 
-Sur un site publié, la génération payante reste coupée. Avant `OPENSTUDIO_PUBLIC=oui` : passe Clerk en « Invite-only »
-(page Access mode), sinon n'importe qui peut créer un compte, et ajoute un quota par personne.
+Chaque compte peut lancer 20 vidéos par 24 heures ; `OPENSTUDIO_QUOTA` change cette limite. Sur un site publié, la
+génération payante reste coupée. Avant `OPENSTUDIO_PUBLIC=oui`, passe Clerk en « Invite-only » (page Access mode) : le quota
+vaut par compte, et n'importe qui pourrait sinon en créer plusieurs.
 
 La première version, fonctionnelle, reste disponible à l'adresse `/ancien`. Les sections suivantes la décrivent.
 

@@ -1,11 +1,13 @@
 "use client"
 
 import { frFR } from "@clerk/localizations"
-import { ClerkProvider, Show, SignInButton, UserButton } from "@clerk/nextjs"
+import { ClerkProvider, Show, SignInButton, useAuth, UserButton } from "@clerk/nextjs"
 import { shadcn } from "@clerk/ui/themes"
+import { useEffect } from "react"
 
 import { Button } from "@/components/ui/button"
 import { forgetLaunch } from "@/lib/pending-launch"
+import { resumePaused } from "@/lib/video-store"
 
 // Les textes de Clerk vouvoient : les plus visibles sont repris ici.
 const FRENCH = {
@@ -26,9 +28,19 @@ const FRENCH = {
 export function AccountProvider({ children }: { children: React.ReactNode }) {
   return (
     <ClerkProvider localization={FRENCH} appearance={{ theme: shadcn }}>
+      <AccountWatcher />
       {children}
     </ClerkProvider>
   )
+}
+
+// Changer de compte peut redonner accès à des vidéos en pause.
+function AccountWatcher() {
+  const { userId } = useAuth()
+  useEffect(() => {
+    if (userId) resumePaused()
+  }, [userId])
+  return null
 }
 
 export function AccountButton() {

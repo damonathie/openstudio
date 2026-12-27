@@ -2,7 +2,7 @@ import { runs } from "@trigger.dev/sdk"
 
 import { seedanceModel, type VideoJob } from "@/lib/seedance"
 import { vercelFile } from "@/lib/server/vercel"
-import { authorize, fail, failFromTrigger, ownerTag } from "@/lib/server/video-api"
+import { authorize, fail, failFromTrigger, ownerTag, readJson } from "@/lib/server/video-api"
 import type { generateVideo } from "@/src/trigger/generate-video"
 
 type Output = NonNullable<Awaited<ReturnType<typeof runs.retrieve<typeof generateVideo>>>["output"]>
@@ -28,7 +28,8 @@ async function sendVideo({ url, model, operation }: Output, signal: AbortSignal)
 export async function POST(request: Request) {
   const access = await authorize(request)
   if ("refusal" in access) return access.refusal
-  const job = (await request.json().catch(() => null)) as Partial<VideoJob> | null
+  const job = await readJson<VideoJob>(request, 10_000)
+  if (job instanceof Response) return job
   if (!job?.run) {
     return over("Cette vidéo a été lancée avant le passage à Trigger.dev : retrouve-la chez le fournisseur.")
   }

@@ -68,24 +68,28 @@ function GeneratingTile({ video, now, compact }: { video: Video; now: number; co
           <svg
             viewBox="0 0 40 40"
             fill="none"
-            className="text-primary size-10 animate-spin motion-reduce:animate-none"
+            className={cn("text-primary size-10", !video.paused && "animate-spin motion-reduce:animate-none")}
             aria-hidden="true"
           >
             <path d="M20 3a17 17 0 0 1 15 9" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
           </svg>
-          <h2 className="title-caps mt-6 text-lg">Ta vidéo est en cours de création</h2>
+          <h2 className="title-caps mt-6 text-lg">
+            {video.paused ? "Suivi en pause" : "Ta vidéo est en cours de création"}
+          </h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            {video.job && isSignedIn === false
-              ? "Connecte-toi pour suivre cette vidéo : elle continue sans toi."
-              : video.waiting && now - video.createdAt > 15_000
-                ? "En attente de Trigger.dev : lance npx trigger.dev@latest dev dans un second terminal."
-                : video.job
-                  ? "Compte quelques minutes. Tu peux continuer à créer, ou fermer la page et revenir."
-                  : "Quelques secondes suffisent. Tu peux continuer à créer."}
+            {video.paused
+              ? `${video.paused} Reconnecte-toi avec le compte qui l’a lancée.`
+              : video.job && isSignedIn === false
+                ? "Connecte-toi pour suivre cette vidéo : elle continue sans toi."
+                : video.waiting && now - video.createdAt > 15_000
+                  ? "En attente de Trigger.dev : lance npx trigger.dev@latest dev dans un second terminal."
+                  : video.job
+                    ? "Compte quelques minutes. Tu peux continuer à créer, ou fermer la page et revenir."
+                    : "Quelques secondes suffisent. Tu peux continuer à créer."}
           </p>
         </>
       )}
-      {video.job ? (
+      {video.paused ? null : video.job ? (
         // Seedance n’indique pas son avancement : on montre le temps écoulé.
         <p className="mt-3 text-sm font-semibold tabular-nums">{elapsed(now - video.createdAt)}</p>
       ) : (
@@ -232,7 +236,7 @@ export function HistoryView() {
                 {ready || video.failed ? null : (
                   <span className="text-primary mt-1 flex items-center gap-1.5 text-[13px] font-medium">
                     <span className="bg-primary size-1.5 rounded-full" />
-                    En cours
+                    {video.paused ? "En pause" : "En cours"}
                   </span>
                 )}
                 <strong className="mt-1 font-semibold">{video.model}</strong>

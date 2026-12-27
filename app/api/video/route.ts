@@ -1,13 +1,29 @@
 import { tasks } from "@trigger.dev/sdk"
 
-import { resolutionsOf, seedanceModel, type VideoJob, type VideoRequest } from "@/lib/seedance"
-import { authorize, fail, failFromTrigger, missingVercelKey, ownerTag } from "@/lib/server/video-api"
+import {
+  resolutionsOf,
+  seedanceModel,
+  type VideoJob,
+  type VideoPost,
+  type VideoRequest,
+} from "@/lib/seedance"
+import {
+  authorize,
+  fail,
+  failFromTrigger,
+  missingVercelKey,
+  overQuota,
+  ownerTag,
+  readJson,
+} from "@/lib/server/video-api"
 import { DURATIONS, RATIOS } from "@/lib/studio"
 import type { generateVideo } from "@/src/trigger/generate-video"
 
 const MAX_PROMPT = 4000
 // Trigger.dev accepte 3 Mo par demande, soit deux images de cette taille et la description.
 const MAX_IMAGE = 1_400_000
+const MAX_BODY = 2 * MAX_IMAGE + 100_000
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 const isImage = (value: unknown): value is string =>
   typeof value === "string" &&
@@ -33,16 +49,22 @@ function read(body: Partial<VideoRequest> | null): VideoRequest | string {
 export async function POST(request: Request) {
   const access = await authorize(request)
   if ("refusal" in access) return access.refusal
-  const settings = read(await request.json().catch(() => null))
+  const body = await readJson<VideoPost>(request, MAX_BODY)
+  if (body instanceof Response) return body
+  const settings = read(body)
   if (typeof settings === "string") return fail(settings, 400)
   if (seedanceModel(settings.model)?.via === "vercel") {
     const missing = missingVercelKey(Boolean(settings.start))
     if (missing) return missing
   }
+  const requestId = UUID.test(body?.requestId ?? "") ? body!.requestId! : crypto.randomUUID()
   try {
+    const refusal = await overQuota(access.user)
+    if (refusal) return refusal
     const run = await tasks.trigger<typeof generateVideo>("generate-video", settings, {
-      // Si l’envoi est retenté après une coupure, une seule vidéo est créée et payée.
-      idempotencyKey: crypto.randomUUID(),
+      // La même demande envoyée deux fois retrouve la même tâche : une seule vidéo est créée et payée.
+      idempotencyKey: `${access.user}:${requestId}`,
+      idempotencyKeyTTL: "2h",
       tags: ownerTag(access.user),
     })
     return Response.json({ run: run.id } satisfies VideoJob)

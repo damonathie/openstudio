@@ -4,7 +4,15 @@ import { firstFrame, labelOf, needsAi, outputRatio, readClip, totalOf, type Clip
 import { createCreationStore, type Creation } from "./creation-store"
 import { EDIT_TOOLS, type EditTool } from "./edit-tools"
 import { notify } from "./notice"
-import { SEEDANCE, seedanceModel, withCurrentModel, type VideoJob, type VideoRequest } from "./seedance"
+import { closeRequest, requestIdFor } from "./request-id"
+import {
+  SEEDANCE,
+  seedanceModel,
+  withCurrentModel,
+  type VideoJob,
+  type VideoPost,
+  type VideoRequest,
+} from "./seedance"
 import { GRADIENTS, presetById } from "./studio"
 
 // État de la création de vidéo. Le fonctionnement commun est dans creation-store.ts.
@@ -40,6 +48,8 @@ export type Video = VideoSettings &
     // Tâche de fond en cours (waiting : pas encore démarrée), puis le fichier obtenu et sa vignette.
     job?: VideoJob
     waiting?: boolean
+    // Suivi en pause, avec son explication : la vidéo appartient à un autre compte.
+    paused?: string
     clip?: Clip
     poster?: string
   }
@@ -84,7 +94,7 @@ const store = createCreationStore<VideoForm, Video>({
   examples: [EXAMPLE],
   generationMs: 12_000,
   readyNotice: (count) => (count > 1 ? "Tes vidéos sont prêtes" : "Ta vidéo est prête"),
-  onLoad: () => watchSeedance(),
+  onLoad: () => resumePaused(),
   repair: withCurrentModel,
   filesOf: ({ clip }, items) =>
     [clip, ...items.map((item) => item.edit?.clip ?? item.clip)].flatMap((file) => file?.id ?? []),
@@ -130,7 +140,7 @@ export async function generate(): Promise<"started" | "refused" | "signed-out"> 
     return "started"
   }
   const effect = presetById(form.presetId)
-  const answer = await ask("/api/video", {
+  const request: VideoRequest = {
     model: form.model,
     prompt:
       effect.id === "general" ? prompt : `${prompt}\nEffet visuel et mouvement de caméra : ${effect.name}.`,
@@ -140,17 +150,23 @@ export async function generate(): Promise<"started" | "refused" | "signed-out"> 
     sound: form.sound,
     start: form.start,
     end: form.end,
-  } satisfies VideoRequest)
+  }
+  const requestId = await requestIdFor(request)
+  const answer = await ask("/api/video", { ...request, requestId } satisfies VideoPost)
+  // Sans réponse claire, le numéro est gardé : la vidéo est peut-être déjà lancée.
+  if (!("error" in answer) || (answer.status >= 400 && answer.status < 500)) closeRequest()
   if ("error" in answer) {
     store.setError(answer.error)
-    return answer.signedOut ? "signed-out" : "refused"
+    return answer.status === 401 ? "signed-out" : "refused"
   }
-  store.add([{ ...form, prompt, job: (await answer.response.json()) as VideoJob }], Infinity)
+  const job = (await answer.response.json()) as VideoJob
+  const known = store.getItems().some((video) => video.job?.run === job.run)
+  if (!known) store.add([{ ...form, prompt, job }], Infinity)
   watchSeedance()
   return "started"
 }
 
-type Answer = { response: Response } | { error: string; final: boolean; signedOut?: boolean }
+type Answer = { response: Response } | { error: string; status: number }
 
 async function ask(url: string, body: unknown): Promise<Answer> {
   try {
@@ -163,11 +179,10 @@ async function ask(url: string, body: unknown): Promise<Answer> {
     const { error } = (await response.json().catch(() => ({}))) as { error?: string }
     return {
       error: error ?? "Le serveur n’a pas répondu correctement.",
-      final: response.status === 422,
-      signedOut: response.status === 401,
+      status: response.status,
     }
   } catch {
-    return { error: "Connexion impossible : vérifie ta connexion internet.", final: false }
+    return { error: "Connexion impossible : vérifie ta connexion internet.", status: 0 }
   }
 }
 
@@ -179,18 +194,27 @@ function watchSeedance() {
   watcher ??= setTimeout(checkSeedance, CHECK_EVERY)
 }
 
+const isFollowed = (video: Video) => Boolean(video.job && !video.clip && !video.failed && !video.paused)
+
+// Au chargement et à chaque changement de compte : les vidéos en pause sont peut-être de nouveau accessibles.
+export function resumePaused() {
+  for (const video of store.getItems()) if (video.paused) store.update(video.id, { paused: undefined })
+  if (store.getItems().some(isFollowed)) watchSeedance()
+}
+
 async function checkSeedance() {
-  const running = store.getItems().filter((video) => video.job && !video.clip && !video.failed)
+  const running = store.getItems().filter(isFollowed)
   await Promise.all(running.map(check))
   watcher = undefined
-  if (store.getItems().some((video) => video.job && !video.clip && !video.failed)) watchSeedance()
+  if (store.getItems().some(isFollowed)) watchSeedance()
 }
 
 async function check(video: Video) {
   const answer = await ask("/api/video/status", video.job)
   if ("error" in answer) {
     // Une coupure passagère ne compte pas : seule la tâche sait si la génération a échoué.
-    if (answer.final) store.update(video.id, { failed: answer.error })
+    if (answer.status === 422) store.update(video.id, { failed: answer.error })
+    if (answer.status === 403) store.update(video.id, { paused: answer.error })
     return
   }
   if (answer.response.headers.get("content-type")?.includes("json")) {
