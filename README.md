@@ -27,6 +27,11 @@ demandent une IA (`ai` dans `lib/edit-tools.ts`) sont simulés.
 - `lib/clip.ts` et `lib/clip-export.ts` : la lecture, la transformation et l'export d'une vidéo importée.
 - `app/globals.css` : le thème.
 
+### Tâches de fond (Trigger.dev)
+
+`trigger.config.ts` relie le projet à Trigger.dev ; les tâches sont dans `src/trigger`. Dans un second terminal, à côté de
+`npm run dev` : `npx trigger.dev@latest login` une seule fois, puis `npx trigger.dev@latest dev`. Node.js 22.22 ou plus récent.
+
 ### Seedance (vraies vidéos)
 
 `app/api/video` lance la génération, `app/api/video/status` la suit et renvoie le fichier, qui est ensuite gardé dans le
