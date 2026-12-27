@@ -5,7 +5,7 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/space-grotesk';
 
-/* Thème de la nouvelle interface : sombre uniquement. La première version garde le sien dans app/ancien/ancien.css. */
+/* Thème de l’interface : sombre uniquement. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

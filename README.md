@@ -1,6 +1,6 @@
 # OpenStudio
 
-Studio de création vidéo : images, plans, bande-son et montage. Next.js, React.
+Studio de création de vidéos, d'images et de sons. Next.js, React.
 
 ## Démarrer
 
@@ -11,9 +11,9 @@ npm run dev
 
 Puis ouvre http://localhost:3000. Next.js demande Node.js 20.9 ou plus récent.
 
-## Nouvelle interface
+## L'application
 
-L'interface sombre est à l'adresse `/`. La création de vidéo y fonctionne : formulaire, effets, génération simulée,
+La création de vidéo fonctionne : formulaire, effets, génération simulée,
 historique et fiche. L'image aussi : création, galerie, fiche, téléchargement en PNG et envoi vers la vidéo. L'audio aussi : lecture de texte par la voix du
 navigateur, changement de voix, bruitages (téléchargeables en WAV) ; seul le doublage est simulé. La modification de vidéo
 travaille sur un vrai fichier importé : lumière, cadrage, fin prolongée et netteté, avec export ; les outils qui
@@ -60,26 +60,9 @@ modèles payés par Vercel ; ceux de Higgsfield restent réservés au PC connect
 `npx trigger.dev@latest deploy`, mets les clés de production chez Trigger.dev et chez l'hébergeur, et vérifie que Clerk est en
 « Invite-only » (page Access mode), car le quota vaut par compte.
 
-La première version, fonctionnelle, reste disponible à l'adresse `/ancien`. Les sections suivantes la décrivent.
-
-## Où trouver quoi
-
-- `app/ancien/` : une adresse par page, et les styles communs dans `ancien.css` (couleurs des thèmes nuit et jour).
-- `components/Studio.jsx` : l'état et les actions de l'application.
-- `components/screens/` : l'affichage de chaque écran.
-- `lib/storage.js` : l'enregistrement du travail dans le navigateur.
-- `lib/data.js` : données de démonstration, ambiances, outils, voix et adresses des pages.
-- `public/img/` : illustrations.
-- `prototype/` : l'ancienne version en HTML simple, gardée pour référence.
-
-## Ce qui est simulé
-
-La création d'images et de vidéos (`run` et `makeImages`), une partie de l'audio (`makeSound`), les
-retouches, le téléchargement et l'export.
-Les clés d'un futur moteur vidéo iront dans `.env.local`, lu côté serveur uniquement.
-
 ## Ce qui est enregistré
 
-Les plans, les images, les sons, le montage, les vidéos importées et les réglages sont gardés dans le
-navigateur (IndexedDB), sans serveur ni compte. Ils restent propres à chaque appareil et disparaissent si on
-efface les données du site ou si on choisit « Repartir de la démo » en bas de « Mes plans ». La vidéo de référence de l'écran Vidéo et les générations en cours ne sont pas gardées.
+Les créations, les fichiers importés et les réglages sont gardés dans le navigateur (IndexedDB, `lib/storage.js`). Ils restent
+propres à chaque appareil et disparaissent si on efface les données du site.
+
+`prototype/` garde la toute première maquette en HTML simple, pour référence.
