@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server"
-import { runs } from "@trigger.dev/sdk"
+
+import { missingStorage } from "./storage"
 
 // Garde-fous communs aux routes de génération vidéo. À n’importer que côté serveur.
 
@@ -8,29 +9,28 @@ export const fail = (message: string, status: number) => Response.json({ error: 
 // « remplace-moi » est la valeur d’exemple du fichier .env.local.
 const filled = (value: string | undefined) => Boolean(value) && value !== "remplace-moi"
 
-// Chaque vidéo est payante : il faut être connecté. Renvoie l’utilisateur, ou le refus à transmettre.
+// Il faut être connecté, et chacun ne voit que ses vidéos. Renvoie l’utilisateur, ou le refus à transmettre.
 export async function authorize(request: Request): Promise<{ user: string } | { refusal: Response }> {
-  const refusal = refuse(request)
-  if (refusal) return { refusal }
+  const site = request.headers.get("sec-fetch-site")
+  if (site && site !== "same-origin") return { refusal: fail("Demande refusée.", 403) }
   const { isAuthenticated, userId } = await auth()
   if (!isAuthenticated)
     return {
-      refusal: fail("Connecte-toi pour créer de vraies vidéos. Déjà connecté ? Recharge la page.", 401),
+      refusal: fail("Connecte-toi à ton compte. Déjà connecté ? Recharge la page.", 401),
     }
+  const missing = [process.env.DATABASE_URL ? [] : "DATABASE_URL", missingStorage()].flat()
+  if (missing.length) {
+    return { refusal: fail(`Réglages manquants : ${missing.join(", ")}. Lance npm run env:railway.`, 503) }
+  }
   return { user: userId }
 }
 
-// Étiquette posée sur chaque tâche : seul son auteur peut en récupérer la vidéo.
-export const ownerTag = (user: string) => `user:${user}`
-
-// Un site publié reste fermé même aux comptes connectés, sauf choix explicite.
-function refuse(request: Request): Response | null {
-  const site = request.headers.get("sec-fetch-site")
-  if (site && site !== "same-origin") return fail("Demande refusée.", 403)
+// Relire ses vidéos ne coûte rien ; en créer, si. Un site publié reste fermé aux créations, sauf choix explicite.
+export function closedToCreation(): Response | null {
   if (process.env.NODE_ENV === "production" && process.env.OPENSTUDIO_PUBLIC !== "oui") {
     return fail("La génération payante est coupée sur le site publié (voir le README).", 403)
   }
-  if (!filled(process.env.TRIGGER_SECRET_KEY)) {
+  if (!canReachTrigger()) {
     return fail(
       "Clé manquante : remplis TRIGGER_SECRET_KEY dans le fichier .env.local, puis relance le site.",
       503
@@ -38,6 +38,16 @@ function refuse(request: Request): Response | null {
   }
   return null
 }
+
+export const canReachTrigger = () => filled(process.env.TRIGGER_SECRET_KEY)
+
+export function failFromDatabase(error: unknown) {
+  console.error("[videos]", error)
+  return fail("Tes vidéos sont momentanément inaccessibles : réessaie dans un instant.", 502)
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+export const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value)
 
 // Lit une demande en s’arrêtant dès qu’elle dépasse la taille prévue, même si elle n’annonce pas la vraie.
 export async function readJson<T>(request: Request, maxBytes: number): Promise<Partial<T> | null | Response> {
@@ -62,37 +72,10 @@ export async function readJson<T>(request: Request, maxBytes: number): Promise<P
   }
 }
 
-// Une tâche en échec ou jamais démarrée n’a rien coûté : elle ne compte pas.
-const SPENDING = [
-  "PENDING_VERSION",
-  "DELAYED",
-  "QUEUED",
-  "DEQUEUED",
-  "EXECUTING",
-  "WAITING",
-  "COMPLETED",
-  "CANCELED",
-  "CRASHED",
-  "SYSTEM_FAILURE",
-  "TIMED_OUT",
-] as const
-
-// Vidéos par personne sur 24 heures glissantes, d’après les tâches déjà lancées. OPENSTUDIO_QUOTA change la limite.
-export async function overQuota(user: string): Promise<Response | null> {
+// Vidéos par personne sur 24 heures glissantes. OPENSTUDIO_QUOTA change la limite.
+export function dailyLimit() {
   const asked = Number.parseInt(process.env.OPENSTUDIO_QUOTA ?? "", 10)
-  const limit = Math.min(asked >= 0 ? asked : 20, 100)
-  if (limit > 0) {
-    const recent = await runs.list({
-      taskIdentifier: "generate-video",
-      tag: ownerTag(user),
-      from: new Date(Date.now() - 24 * 60 * 60_000),
-      status: [...SPENDING],
-      // Trigger.dev n’accepte pas les pages trop courtes.
-      limit: 100,
-    })
-    if (recent.data.length < limit) return null
-  }
-  return fail(`Limite atteinte : ${limit} vidéo${limit > 1 ? "s" : ""} par personne sur 24 heures.`, 429)
+  return Math.min(asked >= 0 ? asked : 20, 100)
 }
 
 // Les modèles par Vercel ont besoin de leurs propres clés.
@@ -121,6 +104,5 @@ export function failFromTrigger(error: unknown) {
       502
     )
   }
-  if (status === 404) return fail("Trigger.dev ne connaît plus cette génération.", 422)
   return fail("Trigger.dev ne répond pas : réessaie dans un instant.", 502)
 }

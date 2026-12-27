@@ -133,7 +133,7 @@ const status: Engine["status"] = async (_model, id) => {
   const state = String(job?.status ?? "").toLowerCase()
   if (state === "completed") {
     return typeof job?.result_url === "string"
-      ? { state: "ready", url: job.result_url }
+      ? { state: "ready", file: job.result_url }
       : { state: "failed", reason: "La vidéo est prête sur higgsfield.ai, mais son lien est introuvable." }
   }
   if (state === "nsfw") {

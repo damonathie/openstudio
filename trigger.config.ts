@@ -7,7 +7,8 @@ export default defineConfig({
   // Durée maximale d’une tâche, en secondes.
   maxDuration: 300,
   retries: {
-    enabledInDev: false,
+    // generate-video, qui paie, n’est jamais relancée : elle le précise elle-même.
+    enabledInDev: true,
     default: { maxAttempts: 3, minTimeoutInMs: 1000, maxTimeoutInMs: 10_000, factor: 2, randomize: true },
   },
 })

@@ -107,7 +107,23 @@ export type VideoRequest = {
 }
 
 // requestId : le même pour deux envois de la même demande, voir request-id.ts.
-export type VideoPost = VideoRequest & { requestId?: string }
+export type VideoPost = VideoRequest & { requestId?: string; presetId: string }
 
-// La tâche de fond qui crée la vidéo, chez Trigger.dev.
-export type VideoJob = { run: string }
+// Les choix gardés dans la base. Les images de départ n’y sont pas.
+export type VideoChoices = Omit<VideoRequest, "start" | "end"> & { presetId: string }
+
+// Une vidéo du compte, telle que le serveur la décrit. Le fichier se lit à /api/video/<id>/file.
+export type VideoRecord = {
+  id: string
+  status: "queued" | "running" | "ready" | "failed"
+  error: string | null
+  settings: VideoChoices
+  favorite: boolean
+  createdAt: number
+  finishedAt: number | null
+}
+// complete : aucune vidéo plus ancienne n’a été laissée de côté.
+export type VideoList = { user: string; complete: boolean; videos: VideoRecord[] }
+
+// Relie une création du navigateur à la vidéo du compte.
+export type VideoJob = { id: string; user: string }

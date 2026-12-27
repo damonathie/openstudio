@@ -14,8 +14,8 @@ export type Started = { operation: Operation; clean?: () => Promise<void> }
 export type Status =
   | { state: "pending" }
   | { state: "failed"; reason: string }
-  // url : null si le fournisseur donne le fichier lui-même au lieu d’une adresse.
-  | { state: "ready"; url: string | null }
+  // file : une adresse, valable peu de temps, ou le fichier lui-même.
+  | { state: "ready"; file: string | Uint8Array<ArrayBuffer> }
 
 // Une explication à montrer telle quelle à l’écran.
 export class VideoError extends Error {

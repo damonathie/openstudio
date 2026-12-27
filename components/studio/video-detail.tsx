@@ -45,7 +45,13 @@ export function VideoDetail({ id }: { id: string }) {
     <DetailSheet
       title="Fiche de la vidéo"
       author={video.author ?? "Toi"}
-      origin={video.author ? "Vidéo d’exemple" : "Gardée sur cet appareil"}
+      origin={
+        video.author
+          ? "Vidéo d’exemple"
+          : video.job?.id
+            ? "Gardée dans ton compte"
+            : "Gardée sur cet appareil"
+      }
       prompt={video.prompt}
       noPrompt="Créée à partir d’une image, sans description."
       facts={[
@@ -108,6 +114,7 @@ export function VideoDetail({ id }: { id: string }) {
           ) : null}
           <DetailActions
             what="vidéo"
+            inAccount={Boolean(video.job?.id)}
             favorite={video.favorite}
             preparing={exporting.id === video.id ? exporting.progress : undefined}
             onDownload={() => downloadVideo(video)}

@@ -88,14 +88,9 @@ const status: Engine["status"] = async (model, operation) => {
   if (!video || video.type === "uploaded") {
     return { state: "failed", reason: "Seedance n’a renvoyé aucune vidéo." }
   }
-  return { state: "ready", url: video.type === "url" ? video.url : null }
+  if (video.type === "url") return { state: "ready", file: video.url }
+  const file = typeof video.data === "string" ? Buffer.from(video.data, "base64") : video.data
+  return { state: "ready", file: new Uint8Array(file) }
 }
 
 export const vercelEngine: Engine = { start, status }
-
-// Le fichier d’une vidéo que le fournisseur n’a pas mise en ligne.
-export async function vercelFile(model: string, operation: Operation) {
-  const result = await getVideoStatus(model, { operation: operation as never })
-  const video = result.status === "completed" ? result.videos[0] : undefined
-  return video?.type === "base64" ? Buffer.from(video.data, "base64") : null
-}
